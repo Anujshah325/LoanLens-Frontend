@@ -2,7 +2,7 @@
 
 | Status | Tasks | Code |
 |---|---|---|
-| NOT STARTED | `FE-11` | `src/app/(workbench)/audit/page.tsx`, `src/components/audit/{audit-timeline,chain-verifier-card}.tsx` |
+| DONE (`2026-12-04`) | `FE-11` | `src/app/(workbench)/audit/page.tsx`, `src/components/audit/{audit-timeline,chain-verifier-card,application-audit-panel,global-audit-console}.tsx`, `src/lib/queries.ts` |
 
 ## 1. Purpose
 Surface LoanLens's tamper-evident, append-only **SHA-256 Audit Ledger** (`M14`, `API_SPEC §2.6`) both per-application inside the Review Cockpit (`Audit` tab) and system-wide at `/audit` so underwriters, compliance teams, and admins can inspect chronological events and cryptographically verify ledger integrity on demand (`R-14`, `SC-10`).

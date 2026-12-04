@@ -74,6 +74,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-[calc(100vh-2rem)] bg-canvas text-ink-primary">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-blue-700 focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       <aside
         aria-label="Primary navigation"
         className={cn(
@@ -108,7 +114,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 p-2">
+        <nav aria-label="Workspace sections" className="flex-1 space-y-1 p-2">
           {navItems.map((item) => {
             const Icon = ICONS[item.icon];
             const isActive =
@@ -122,6 +128,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={isActive ? "page" : undefined}
                 title={collapsed ? item.label : undefined}
                 className={cn(
                   "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors",
@@ -190,7 +197,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 p-5">{children}</main>
+        <main id="main-content" tabIndex={-1} className="flex-1 p-5 focus:outline-none">
+          {children}
+        </main>
       </div>
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} role={reviewer.role} />

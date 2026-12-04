@@ -2,7 +2,7 @@
 
 | Status | Tasks | Code |
 |---|---|---|
-| PARTIAL: `FE-07` DONE (`FE-13` extension later) | `FE-07`, `FE-13` | `src/app/(workbench)/applications/[id]/review/page.tsx`, `src/lib/review-utils.ts`, `src/components/review/{cockpit-shell,declared-vs-verified-strip,cashflow-chart,manifest-panel,tier-card}.tsx` |
+| DONE (`FE-07` & `FE-13`) | `FE-07`, `FE-13` | `src/app/(workbench)/applications/[id]/review/page.tsx`, `src/lib/review-utils.ts`, `src/components/review/{cockpit-shell,declared-vs-verified-strip,cashflow-chart,manifest-panel,tier-card,cross-doc-panel,bureau-dscr-card,ai-review-panel}.tsx` |
 
 ## 1. Purpose
 Deliver the centerpiece **3-Pane Underwriter Review Cockpit** combining run provenance, the **Declared vs. Verified** financial summary, monthly cashflow analytics, Risk Tier justification, and the full **Document Manifest** (`M05`, `M08`, `M11`, `M13 §4.1`).

@@ -2,7 +2,7 @@
 
 | Status | Tasks | Code |
 |---|---|---|
-| PARTIAL (`FE-02` auth/RBAC shell DONE; `FE-12` `/admin/reviewers` CRUD next) | `FE-02`, `FE-12` | `src/app/login/page.tsx`, `src/app/api/auth/{login,logout,session}/route.ts`, `src/lib/rbac.ts`, `src/components/shell/role-guard.tsx`, `src/app/(workbench)/admin/reviewers/page.tsx` (`FE-12`) |
+| DONE (`FE-02` & `FE-12`) | `FE-02`, `FE-12` | `src/app/login/page.tsx`, `src/app/api/auth/{login,logout,session}/route.ts`, `src/lib/rbac.ts`, `src/components/shell/role-guard.tsx`, `src/app/(workbench)/admin/reviewers/page.tsx`, `src/components/admin/{admin-reviewers-panel,create-reviewer-dialog,deactivate-reviewer-dialog,one-time-key-modal}.tsx` |
 
 ## 1. Purpose
 Authenticate lender operators with their `X-API-Key` (`ll_...`) via secure BFF session routes, enforce role-aware navigation & route protection (`ADMIN`, `UNDERWRITER`, `INTAKE`), and give `ADMIN` users reviewer provisioning, key rotation, and deactivation controls (`API_SPEC §2.8`).

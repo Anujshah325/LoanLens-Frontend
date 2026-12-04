@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -11,6 +12,7 @@ import {
   FileText,
   History,
   Info,
+  Layers,
   LayoutDashboard,
   ListChecks,
   PanelRightOpen,
@@ -20,9 +22,23 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 
+import { ApplicationAuditPanel } from "@/components/audit/application-audit-panel";
+import { AiReviewPanel } from "@/components/review/ai-review-panel";
+import { BureauDscrCard } from "@/components/review/bureau-dscr-card";
 import { CashflowChart } from "@/components/review/cashflow-chart";
+import { CreditMemoViewer } from "@/components/review/credit-memo-viewer";
+import { CrossDocPanel } from "@/components/review/cross-doc-panel";
+import { DecisionDock } from "@/components/review/decision-dock";
 import { DeclaredVsVerifiedStrip } from "@/components/review/declared-vs-verified-strip";
 import { EvidenceDrawer } from "@/components/review/evidence-drawer";
 import { FindingsPanel } from "@/components/review/findings-panel";
@@ -33,7 +49,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApplicationStatusBadge, RiskTierBadge } from "@/components/ui/status-pills";
 import { ApiError, formatApiErrorMessage } from "@/lib/errors";
-import { formatINR, formatUtcTimestamp, shortChecksum, shortUuid } from "@/lib/format";
+import { formatUtcTimestamp, shortChecksum, shortUuid } from "@/lib/format";
 import {
   useApplication,
   useApplicationManifest,
@@ -41,7 +57,12 @@ import {
   usePolicyDetail,
   useReviewPackage,
 } from "@/lib/queries";
-import { getManifestEntries, hasSystemDegradation } from "@/lib/review-utils";
+import {
+  countCrossDocAndAiSignals,
+  getManifestEntries,
+  hasPhase23Signals,
+  hasSystemDegradation,
+} from "@/lib/review-utils";
 import {
   AnalysisRunStatus,
   type AnalysisRunInfo,
@@ -58,6 +79,7 @@ export type ReviewTabKey =
   | "overview"
   | "findings"
   | "transactions"
+  | "cross-doc"
   | "manifest"
   | "memo"
   | "audit";
@@ -91,6 +113,7 @@ const VALID_TABS: readonly ReviewTabKey[] = [
   "overview",
   "findings",
   "transactions",
+  "cross-doc",
   "manifest",
   "memo",
   "audit",
@@ -154,6 +177,7 @@ export function CockpitShell({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
 
   const activeTab = parseTab(searchParams.get("tab"));
   const selectedRunId = searchParams.get("runId") ?? searchParams.get("analysis_run_id");
@@ -174,6 +198,7 @@ export function CockpitShell({
   const [visionOnly, setVisionOnly] = useState(false);
   const [copiedRef, setCopiedRef] = useState(false);
   const [promptsOpen, setPromptsOpen] = useState(false);
+  const tabButtonRefs = useRef<Partial<Record<ReviewTabKey, HTMLButtonElement | null>>>({});
 
   const reviewQuery = useReviewPackage(applicationId, selectedRunId);
   const appQuery = useApplication(
@@ -272,6 +297,16 @@ export function CockpitShell({
     setHighlightQuote(null);
     updateUrlParams({ page: null });
   }, [updateUrlParams]);
+
+  const handleReloadLatestReview = useCallback(() => {
+    updateUrlParams({ runId: null });
+    void queryClient.invalidateQueries({ queryKey: ["applications"] });
+    void queryClient.invalidateQueries({ queryKey: ["applications", "review", applicationId] });
+    void queryClient.invalidateQueries({ queryKey: ["applications", "manifest", applicationId] });
+    void queryClient.invalidateQueries({ queryKey: ["applications", "metrics", applicationId] });
+    void queryClient.invalidateQueries({ queryKey: ["applications", "findings", applicationId] });
+    void queryClient.invalidateQueries({ queryKey: ["applications", "memo", applicationId] });
+  }, [applicationId, queryClient, updateUrlParams]);
 
   const handleInspectVisionPages = useCallback(() => {
     setVisionOnly(true);
@@ -387,10 +422,40 @@ export function CockpitShell({
     { key: "overview", label: "Overview", icon: LayoutDashboard },
     { key: "findings", label: "Findings", count: findings.length, icon: ListChecks },
     { key: "transactions", label: "Transactions", count: transactionCount, icon: ReceiptText },
+    {
+      key: "cross-doc",
+      label: "Cross-Doc & AI",
+      count: countCrossDocAndAiSignals(findings) || undefined,
+      icon: Layers,
+    },
     { key: "manifest", label: "Manifest", count: manifestEntries.length, icon: FileSearch },
     { key: "memo", label: "Credit Memo", icon: FileText },
     { key: "audit", label: "Audit", icon: History },
   ];
+
+  const showCrossDocTeaser = hasPhase23Signals(keyMetrics, metrics, findings);
+
+  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) {
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight") {
+      nextIndex = (currentIndex + 1) % navItems.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex = (currentIndex - 1 + navItems.length) % navItems.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = navItems.length - 1;
+    }
+    if (nextIndex === null) {
+      return;
+    }
+    event.preventDefault();
+    const nextItem = navItems[nextIndex];
+    if (nextItem) {
+      handleSelectTab(nextItem.key);
+      tabButtonRefs.current[nextItem.key]?.focus();
+    }
+  }
 
   const renderDockContent = () => (
     <div className="flex h-full flex-col">
@@ -438,52 +503,39 @@ export function CockpitShell({
       </div>
 
       <div className="flex-1 overflow-y-auto p-4">
-        {dockMode === "decision" ? (
-          decisionDockSlot ? (
+        <div className={dockMode === "decision" ? "block" : "hidden"}>
+          {decisionDockSlot ? (
             decisionDockSlot(slotContext)
           ) : (
-            <div className="space-y-4">
-              <div className="rounded-md border border-border-subtle bg-slate-50/70 p-3 text-xs">
-                <p className="font-semibold text-ink-primary">Underwriter Decision Dock</p>
-                <p className="mt-1 text-ink-secondary">
-                  Status: <span className="font-mono font-medium">{application.status}</span>
-                </p>
-                <p className="mt-1 text-ink-secondary">
-                  Requested:{" "}
-                  <span className="font-mono font-medium text-ink-primary">
-                    {formatINR(application.requested_amount, { decimals: 0 })}
-                  </span>{" "}
-                  · {application.requested_tenure_months}m
-                </p>
-                {application.decision ? (
-                  <div className="mt-2 rounded border border-emerald-200 bg-emerald-50 p-2 text-emerald-900">
-                    Recorded Decision:{" "}
-                    <span className="font-mono font-semibold">{application.decision.decision}</span>
-                  </div>
-                ) : (
-                  <p className="mt-2 text-ink-muted">
-                    No decision pre-selected (FR-09). Final decision actions mount in FE-10.
-                  </p>
-                )}
-              </div>
-            </div>
+            <DecisionDock
+              applicationId={applicationId}
+              application={application}
+              review={review}
+              policyDetail={policyQuery.data}
+              isSupersededRun={isSupersededRun}
+              onSwitchToCurrentRun={() => updateUrlParams({ runId: null })}
+              onReloadLatestReview={handleReloadLatestReview}
+            />
+          )}
+        </div>
+        {dockMode === "page-viewer" ? (
+          pageViewerSlot ? (
+            pageViewerSlot(slotContext)
+          ) : (
+            <EvidenceDrawer
+              applicationId={applicationId}
+              pageNumber={selectedPage}
+              analysisRunId={analysisRun?.id ?? selectedRunId ?? null}
+              highlightQuote={highlightQuote}
+              totalPages={
+                application.latest_submission?.page_count ??
+                (manifestEntries.reduce((max, doc) => Math.max(max, doc.page_end), 0) || null)
+              }
+              onStepPage={handleStepPage}
+              onClearPage={handleClearPage}
+            />
           )
-        ) : pageViewerSlot ? (
-          pageViewerSlot(slotContext)
-        ) : (
-          <EvidenceDrawer
-            applicationId={applicationId}
-            pageNumber={selectedPage}
-            analysisRunId={analysisRun?.id ?? selectedRunId ?? null}
-            highlightQuote={highlightQuote}
-            totalPages={
-              application.latest_submission?.page_count ??
-              (manifestEntries.reduce((max, doc) => Math.max(max, doc.page_end), 0) || null)
-            }
-            onStepPage={handleStepPage}
-            onClearPage={handleClearPage}
-          />
-        )}
+        ) : null}
       </div>
     </div>
   );
@@ -491,7 +543,7 @@ export function CockpitShell({
   return (
     <div className="space-y-4">
       {/* Top Case Bar */}
-      <div className="rounded-lg border border-border-subtle bg-surface px-4 py-3">
+      <div className="no-print rounded-lg border border-border-subtle bg-surface px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <Link
@@ -553,7 +605,7 @@ export function CockpitShell({
       {isDegraded ? (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-950"
+          className="no-print flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-950"
         >
           <div className="flex items-center gap-2">
             <ShieldAlert className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
@@ -577,7 +629,7 @@ export function CockpitShell({
       {isSupersededRun ? (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-950"
+          className="no-print flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-950"
         >
           <div className="flex items-center gap-2">
             <History className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
@@ -597,9 +649,9 @@ export function CockpitShell({
       ) : null}
 
       {/* 3-Pane Cockpit */}
-      <div className="grid gap-4 lg:grid-cols-[230px_minmax(0,1fr)] xl:grid-cols-[230px_minmax(0,1fr)_330px]">
+      <div className="grid gap-4 lg:grid-cols-[230px_minmax(0,1fr)] xl:grid-cols-[230px_minmax(0,1fr)_330px] print:block">
         {/* Left Provenance Rail */}
-        <aside className="space-y-4">
+        <aside className="no-print space-y-4">
           <Card>
             <CardContent className="p-2">
               <nav aria-label="Review cockpit sections" className="space-y-1">
@@ -755,16 +807,23 @@ export function CockpitShell({
           <div
             role="tablist"
             aria-label="Review cockpit workspace tabs"
-            className="flex flex-wrap gap-1 rounded-lg border border-border-subtle bg-surface p-1.5"
+            className="no-print flex flex-wrap gap-1 rounded-lg border border-border-subtle bg-surface p-1.5"
           >
-            {navItems.map((item) => {
+            {navItems.map((item, idx) => {
               const active = activeTab === item.key;
               return (
                 <button
                   key={item.key}
+                  id={`cockpit-tab-${item.key}`}
+                  ref={(el) => {
+                    tabButtonRefs.current[item.key] = el;
+                  }}
                   role="tab"
                   type="button"
                   aria-selected={active}
+                  aria-controls={`cockpit-tabpanel-${item.key}`}
+                  tabIndex={active ? 0 : -1}
+                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
                   onClick={() => handleSelectTab(item.key)}
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
@@ -789,29 +848,82 @@ export function CockpitShell({
             })}
           </div>
 
-          {activeTab === "overview" ? (
-            <div className="space-y-4">
-              <DeclaredVsVerifiedStrip
-                application={application}
-                keyMetrics={keyMetrics}
-                manifest={manifest ?? review.manifest}
-                policyDetail={policyQuery.data}
-                onInspectVisionPages={handleInspectVisionPages}
-              />
-              <CashflowChart
-                metrics={metrics}
-                isLoading={metricsQuery.isLoading && metrics.length === 0}
-              />
-              <TierCard
-                riskTier={review.risk_tier}
-                tierReasons={review.tier_reasons}
-                analysisRun={analysisRun}
-                policyDetail={policyQuery.data}
-                keyMetrics={keyMetrics}
-                onSelectFindings={() => handleSelectTab("findings")}
-              />
-            </div>
-          ) : null}
+          <div
+            id={`cockpit-tabpanel-${activeTab}`}
+            role="tabpanel"
+            aria-labelledby={`cockpit-tab-${activeTab}`}
+            tabIndex={0}
+            className="focus:outline-none"
+          >
+            {activeTab === "overview" ? (
+              <div className="space-y-4">
+                <DeclaredVsVerifiedStrip
+                  application={application}
+                  keyMetrics={keyMetrics}
+                  manifest={manifest ?? review.manifest}
+                  policyDetail={policyQuery.data}
+                  onInspectVisionPages={handleInspectVisionPages}
+                />
+                <CashflowChart
+                  metrics={metrics}
+                  isLoading={metricsQuery.isLoading && metrics.length === 0}
+                />
+                <TierCard
+                  riskTier={review.risk_tier}
+                  tierReasons={review.tier_reasons}
+                  analysisRun={analysisRun}
+                  policyDetail={policyQuery.data}
+                  keyMetrics={keyMetrics}
+                  onSelectFindings={() => handleSelectTab("findings")}
+                  extensionSlot={
+                    showCrossDocTeaser ? (
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-blue-200 bg-blue-50/60 px-3 py-2 text-xs">
+                        <span className="text-ink-secondary">
+                          Cross-document reconciliation, Bureau/DSCR checks, or AI quotes are ready.
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectTab("cross-doc")}
+                          className="font-medium text-blue-700 hover:underline"
+                        >
+                          Inspect Cross-Doc &amp; AI →
+                        </button>
+                      </div>
+                    ) : undefined
+                  }
+                />
+              </div>
+            ) : null}
+
+            {activeTab === "cross-doc" ? (
+              <div className="space-y-4">
+                <CrossDocPanel
+                  keyMetrics={keyMetrics}
+                  metrics={metrics}
+                  findings={findings}
+                  policyDetail={policyQuery.data}
+                  activePage={selectedPage}
+                  onSelectPage={handleSelectPage}
+                  onSelectManifest={() => handleSelectTab("manifest")}
+                />
+                <BureauDscrCard
+                  keyMetrics={keyMetrics}
+                  metrics={metrics}
+                  findings={findings}
+                  policyDetail={policyQuery.data}
+                  activePage={selectedPage}
+                  onSelectPage={handleSelectPage}
+                  onSelectManifest={() => handleSelectTab("manifest")}
+                />
+                <AiReviewPanel
+                  findings={findings}
+                  analysisRun={analysisRun}
+                  activePage={selectedPage}
+                  onSelectPage={handleSelectPage}
+                  onSelectManifest={() => handleSelectTab("manifest")}
+                />
+              </div>
+            ) : null}
 
           {activeTab === "findings" ? (
             findingsSlot ? (
@@ -857,14 +969,12 @@ export function CockpitShell({
             memoSlot ? (
               memoSlot(slotContext)
             ) : (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Credit Memo</CardTitle>
-                </CardHeader>
-                <CardContent className="text-xs text-ink-secondary">
-                  AI Credit Memo Viewer mounts in FE-10.
-                </CardContent>
-              </Card>
+              <CreditMemoViewer
+                applicationId={applicationId}
+                application={application}
+                analysisRunId={analysisRun?.id ?? selectedRunId ?? null}
+                fallbackDraftMarkdown={review.memo_draft_markdown}
+              />
             )
           ) : null}
 
@@ -872,23 +982,10 @@ export function CockpitShell({
             auditSlot ? (
               auditSlot(slotContext)
             ) : (
-              <Card>
-                <CardHeader className="flex flex-wrap items-center justify-between gap-2">
-                  <CardTitle>Case Audit Trail</CardTitle>
-                  <Link
-                    href={`/audit?applicationId=${encodeURIComponent(application.id)}`}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:underline"
-                  >
-                    <span>Open Global Audit Log</span>
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                  </Link>
-                </CardHeader>
-                <CardContent className="text-xs text-ink-secondary">
-                  Inline SHA-256 Case Audit Trail mounts in FE-11.
-                </CardContent>
-              </Card>
+              <ApplicationAuditPanel applicationId={application.id} />
             )
           ) : null}
+          </div>
         </section>
 
         {/* Right Sticky Dock (single instance across desktop & mobile slide-over) */}
@@ -896,12 +993,13 @@ export function CockpitShell({
           <div
             aria-hidden="true"
             onClick={() => setMobileDockOpen(false)}
-            className="fixed inset-0 z-40 bg-slate-900/40 xl:hidden"
+            className="no-print fixed inset-0 z-40 bg-slate-900/40 xl:hidden"
           />
         ) : null}
         <aside
           aria-label={mobileDockOpen ? "Review dock drawer" : "Review dock"}
           className={cn(
+            "no-print",
             mobileDockOpen
               ? "fixed inset-y-0 right-0 z-50 block w-full max-w-md bg-surface shadow-xl"
               : "hidden",

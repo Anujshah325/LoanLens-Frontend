@@ -173,6 +173,16 @@ export interface ReviewerListResponse {
   next_cursor: string | null;
 }
 
+export interface CreateReviewerPayload {
+  display_name: string;
+  email: string | null;
+  role: ReviewerRole;
+}
+
+export interface ReviewerWithApiKeyResponse extends ReviewerView {
+  api_key: string;
+}
+
 export interface PolicyListItem {
   profile_key: string;
   version: string;
@@ -236,6 +246,7 @@ export interface DecisionSummary {
   decision: DecisionType;
   reviewer_id: string;
   decided_at: string;
+  comments?: string | null;
 }
 
 export interface ApplicationView {
@@ -440,6 +451,31 @@ export interface TransactionListResponse {
   items: TransactionView[];
   transactions?: TransactionView[];
   next_cursor: string | null;
+}
+
+export interface DecisionSubmitPayload {
+  decision: DecisionType;
+  comments: string | null;
+  analysis_run_id: string;
+}
+
+export interface DecisionAcceptedResponse {
+  status: string;
+  application_id: string;
+  expected_status: ApplicationStatus;
+}
+
+export interface CreditMemoView {
+  id?: string;
+  application_id?: string;
+  analysis_run_id?: string;
+  decision_id?: string | null;
+  version: number;
+  content_markdown: string;
+  content_hash: string;
+  prompt_version?: string | null;
+  generated_at?: string | null;
+  memo_status?: "READY" | "FAILED" | string;
 }
 
 export interface AuditEventView {

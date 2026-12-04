@@ -67,6 +67,17 @@ function isEditableElement(target: EventTarget | null): boolean {
   );
 }
 
+function isInteractiveKeyboardTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  const tag = target.tagName;
+  if (tag === "BUTTON" || tag === "A" || tag === "SUMMARY") {
+    return true;
+  }
+  return Boolean(target.closest("button, a, [role='button'], [role='tab'], summary"));
+}
+
 export function FindingsPanel({
   applicationId,
   analysisRunId,
@@ -111,16 +122,40 @@ export function FindingsPanel({
       }
       if (event.key === "j") {
         event.preventDefault();
-        setSelectedIndex((prev) => Math.min(sortedFindings.length - 1, Math.max(0, prev) + 1));
+        const nextIndex = Math.min(sortedFindings.length - 1, Math.max(0, clampedSelectedIndex) + 1);
+        setSelectedIndex(nextIndex);
+        const nextFinding = sortedFindings[nextIndex];
+        if (nextFinding) {
+          listRef.current
+            ?.querySelector<HTMLElement>(`[data-finding-item="${nextFinding.id}"]`)
+            ?.focus();
+        }
       } else if (event.key === "k") {
         event.preventDefault();
-        setSelectedIndex((prev) => Math.max(0, prev - 1));
+        const nextIndex = Math.max(0, clampedSelectedIndex - 1);
+        setSelectedIndex(nextIndex);
+        const nextFinding = sortedFindings[nextIndex];
+        if (nextFinding) {
+          listRef.current
+            ?.querySelector<HTMLElement>(`[data-finding-item="${nextFinding.id}"]`)
+            ?.focus();
+        }
+      } else if (event.key === "Enter" && !isInteractiveKeyboardTarget(event.target)) {
+        const activeFinding = sortedFindings[clampedSelectedIndex];
+        const firstCitation = activeFinding?.citations?.[0];
+        if (firstCitation?.page_number !== null && firstCitation?.page_number !== undefined) {
+          event.preventDefault();
+          onSelectPage(firstCitation.page_number, firstCitation.quote ?? null);
+        } else if (firstCitation?.field) {
+          event.preventDefault();
+          onSelectManifest();
+        }
       }
     }
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [sortedFindings.length]);
+  }, [sortedFindings, clampedSelectedIndex, onSelectPage, onSelectManifest]);
 
   const hasFilters = severityFilter !== null || sourceFilter !== null;
 
@@ -158,7 +193,8 @@ export function FindingsPanel({
               <Keyboard className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
                 Navigate: <kbd className="rounded border px-1 font-mono">j</kbd>/
-                <kbd className="rounded border px-1 font-mono">k</kbd>
+                <kbd className="rounded border px-1 font-mono">k</kbd> · Open:{" "}
+                <kbd className="rounded border px-1 font-mono">Enter</kbd>
               </span>
             </div>
           </div>
@@ -237,15 +273,21 @@ export function FindingsPanel({
       ) : (
         <div ref={listRef} className="space-y-3">
           {sortedFindings.map((finding, index) => (
-            <FindingCard
+            <div
               key={finding.id}
-              finding={finding}
-              selected={index === clampedSelectedIndex}
-              activePage={activePage}
-              onSelect={() => setSelectedIndex(index)}
-              onSelectPage={onSelectPage}
-              onSelectManifest={() => onSelectManifest()}
-            />
+              data-finding-item={finding.id}
+              tabIndex={-1}
+              className="rounded-lg focus:outline-none"
+            >
+              <FindingCard
+                finding={finding}
+                selected={index === clampedSelectedIndex}
+                activePage={activePage}
+                onSelect={() => setSelectedIndex(index)}
+                onSelectPage={onSelectPage}
+                onSelectManifest={() => onSelectManifest()}
+              />
+            </div>
           ))}
         </div>
       )}

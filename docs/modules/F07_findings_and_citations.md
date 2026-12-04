@@ -2,7 +2,7 @@
 
 | Status | Tasks | Code |
 |---|---|---|
-| DONE (`2026-12-04`) | `FE-08` | `src/components/review/{findings-panel,finding-card,evidence-drawer,citation-chip}.tsx`, `src/lib/queries.ts`, `src/lib/review-utils.ts` |
+| DONE (`2026-12-04`; `FE-08` & `FE-13`) | `FE-08`, `FE-13` | `src/components/review/{findings-panel,finding-card,evidence-drawer,citation-chip,ai-review-panel}.tsx`, `src/lib/queries.ts`, `src/lib/review-utils.ts` |
 
 ## 1. Purpose
 Provide fast, neutral, evidence-first inspection of every deterministic (`RULE`), qualitative (`AI`), and degradation (`SYSTEM`) finding (`M09`, `M10`), linked instantaneously to a **Slide-over / Right-Docked Evidence Page Inspector** showing the exact source page text and `LLM_VISION` provenance (`R-10`, `R-12`, `D-032`).

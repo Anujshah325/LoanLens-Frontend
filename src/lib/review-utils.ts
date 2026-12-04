@@ -1,4 +1,5 @@
 import { formatINR, formatRatioPercent } from "@/lib/format";
+import { compareDecimalStrings } from "@/lib/schemas";
 import {
   FindingSource,
   Severity,
@@ -364,4 +365,142 @@ const TXN_CATEGORY_LABELS: Record<TxnCategory, string> = {
 
 export function formatTxnCategoryLabel(category: TxnCategory): string {
   return TXN_CATEGORY_LABELS[category] ?? category;
+}
+
+export const PHASE_23_METRIC_KEYS: readonly string[] = [
+  "gst_turnover_window_total",
+  "gst_to_bank_ratio",
+  "gst_filing_gap_count",
+  "gst_late_filing_count",
+  "itr_latest_turnover",
+  "itr_latest_total_income",
+  "itr_to_gst_annual_ratio",
+  "declared_vs_gst_annual_ratio",
+  "dscr",
+  "financials_to_gst_revenue_ratio",
+  "leverage_ratio",
+  "current_ratio",
+  "bureau_max_dpd_12m",
+  "bureau_active_accounts",
+  "bureau_enquiries_6m",
+  "bureau_emi_total",
+];
+
+/**
+ * Look up an aggregate metric value from `/review.key_metrics` first, falling back to
+ * aggregate rows (`period === null`) in `/metrics`.
+ */
+export function readResolvedMetric(
+  keyMetrics: Record<string, string | number | null | undefined>,
+  metrics: readonly MetricView[],
+  key: string,
+): string | null {
+  const fromSummary = readMetricValue(keyMetrics, key);
+  if (fromSummary !== null) {
+    return fromSummary;
+  }
+  const match = metrics.find(
+    (m) => m.period === null && m.metric_key === key && m.value !== null,
+  );
+  return match?.value ?? null;
+}
+
+export interface GstVsBankMonthRow {
+  period: string;
+  gstTurnoverRaw: string | null;
+  bankOperatingRaw: string | null;
+  deltaInr: string | null;
+  deltaPct: string | null;
+  direction: "above" | "below" | "equal" | null;
+}
+
+/**
+ * Align Phase 2 `monthly_gst_turnover` against Phase 1 `monthly_operating_credits` by YYYY-MM period
+ * using exact BigInt paise deltas (FR-07). Returns `[]` when no GST monthly series exists.
+ */
+export function buildGstVsBankSeries(metrics: readonly MetricView[]): GstVsBankMonthRow[] {
+  const hasGstSeries = metrics.some(
+    (m) => m.period !== null && m.metric_key === "monthly_gst_turnover" && m.value !== null,
+  );
+  if (!hasGstSeries) {
+    return [];
+  }
+
+  const byPeriod = new Map<
+    string,
+    { gstTurnoverRaw: string | null; bankOperatingRaw: string | null }
+  >();
+
+  for (const m of metrics) {
+    if (!m.period || m.value === null) {
+      continue;
+    }
+    if (m.metric_key !== "monthly_gst_turnover" && m.metric_key !== "monthly_operating_credits") {
+      continue;
+    }
+    const existing = byPeriod.get(m.period) ?? {
+      gstTurnoverRaw: null,
+      bankOperatingRaw: null,
+    };
+    if (m.metric_key === "monthly_gst_turnover") {
+      existing.gstTurnoverRaw = m.value;
+    } else {
+      existing.bankOperatingRaw = m.value;
+    }
+    byPeriod.set(m.period, existing);
+  }
+
+  return Array.from(byPeriod.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([period, pair]) => {
+      const delta = computeMoneyDelta(pair.bankOperatingRaw, pair.gstTurnoverRaw);
+      return {
+        period,
+        gstTurnoverRaw: pair.gstTurnoverRaw,
+        bankOperatingRaw: pair.bankOperatingRaw,
+        deltaInr: delta?.diffInr ?? null,
+        deltaPct: delta?.diffPct ?? null,
+        direction: delta?.direction ?? null,
+      };
+    });
+}
+
+export function isCrossDocOrBureauFinding(finding: FindingView): boolean {
+  return (
+    finding.code.startsWith("FND_XDOC_") ||
+    finding.code === "FND_POL_DSCR_BELOW_MIN" ||
+    finding.code === "FND_POL_BUREAU_DPD" ||
+    finding.code === "FND_POL_BUREAU_ENQUIRIES"
+  );
+}
+
+export function countCrossDocAndAiSignals(findings: readonly FindingView[]): number {
+  let count = 0;
+  for (const f of findings) {
+    if (f.source === FindingSource.AI || isCrossDocOrBureauFinding(f)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+export function hasPhase23Signals(
+  keyMetrics: Record<string, string | number | null | undefined>,
+  metrics: readonly MetricView[],
+  findings: readonly FindingView[],
+): boolean {
+  if (countCrossDocAndAiSignals(findings) > 0) {
+    return true;
+  }
+  if (metrics.some((m) => m.period !== null && m.metric_key === "monthly_gst_turnover")) {
+    return true;
+  }
+  return PHASE_23_METRIC_KEYS.some((key) => readResolvedMetric(keyMetrics, metrics, key) !== null);
+}
+
+/**
+ * Pure decimal comparison helper for non-negative policy limits/ratios without JS floats (FR-07).
+ */
+export function compareDecimalMetricStrings(a: string, b: string): number {
+  return compareDecimalStrings(a.trim(), b.trim());
 }

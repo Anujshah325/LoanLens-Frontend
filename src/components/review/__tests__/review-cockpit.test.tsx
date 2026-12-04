@@ -482,7 +482,7 @@ describe("Review Cockpit Shell & Manifest (FE-07)", () => {
       ).toBeInTheDocument();
     });
 
-    await user.click(screen.getByRole("button", { name: "Switch to Current Run" }));
+    await user.click(screen.getAllByRole("button", { name: "Switch to Current Run" })[0]!);
     await waitFor(() => {
       expect(mockSearch).not.toContain("runId=run-old-0");
     });

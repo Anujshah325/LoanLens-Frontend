@@ -9,8 +9,15 @@ import {
   FindingSource,
   Severity,
   SubmissionStatus,
+  type ApplicationAuditResponse,
+  type ApplicationAuditVerifyResponse,
   type ApplicationListResponse,
   type ApplicationView,
+  type AuditChainVerifyResponse,
+  type CreateReviewerPayload,
+  type CreditMemoView,
+  type DecisionAcceptedResponse,
+  type DecisionSubmitPayload,
   type FindingView,
   type ManifestView,
   type MetricsResponse,
@@ -19,8 +26,10 @@ import {
   type PolicyDetailView,
   type PolicyListItem,
   type ReadinessResponse,
-  type ReviewPackageView,
+  type ReviewerListResponse,
   type ReviewerView,
+  type ReviewerWithApiKeyResponse,
+  type ReviewPackageView,
   type SubmissionCompleteResponse,
   type SubmissionView,
   type TransactionListResponse,
@@ -105,6 +114,12 @@ export const queryKeys = {
       filters.to ?? "",
       filters.limit ?? 50,
     ] as const,
+  memo: (applicationId: string, runId?: string | null) =>
+    ["applications", "memo", applicationId, runId ?? "current"] as const,
+  auditApplication: (applicationId: string) =>
+    ["applications", "audit", applicationId] as const,
+  adminReviewersRoot: ["admin", "reviewers"] as const,
+  adminReviewers: (limit = 50) => ["admin", "reviewers", { limit }] as const,
 };
 
 export function useSession() {
@@ -236,14 +251,25 @@ export function useApplicationsInfinite(filters: ApplicationsListFilters, enable
   });
 }
 
-export function useApplication(applicationId: string, enabled = true) {
+export function useApplication(
+  applicationId: string,
+  options: boolean | { enabled?: boolean; refetchIntervalMs?: number | false } = true,
+) {
+  const enabled = typeof options === "boolean" ? options : (options.enabled ?? true);
+  const overrideInterval =
+    typeof options === "object" ? options.refetchIntervalMs : undefined;
+
   return useQuery({
     queryKey: queryKeys.applicationDetail(applicationId),
     queryFn: () =>
       apiClient<ApplicationView>(`applications/${encodeURIComponent(applicationId)}`),
     enabled: Boolean(applicationId) && enabled,
-    refetchInterval: (query) =>
-      isTransientApplicationStatus(query.state.data?.status) ? 4000 : false,
+    refetchInterval: (query) => {
+      if (overrideInterval !== undefined) {
+        return overrideInterval;
+      }
+      return isTransientApplicationStatus(query.state.data?.status) ? 4000 : false;
+    },
   });
 }
 
@@ -539,6 +565,151 @@ export function useCompleteSubmission(applicationId: string, submissionId: strin
         queryKey: queryKeys.applicationDetail(applicationId),
       });
       void queryClient.invalidateQueries({ queryKey: ["applications", "list"] });
+    },
+  });
+}
+
+export function useCreditMemo(
+  applicationId: string,
+  options: { runId?: string | null; enabled?: boolean } = {},
+) {
+  const { runId, enabled = true } = options;
+  return useQuery({
+    queryKey: queryKeys.memo(applicationId, runId),
+    queryFn: () =>
+      apiClient<CreditMemoView>(
+        appendRunIdParam(`applications/${encodeURIComponent(applicationId)}/memo`, runId),
+      ),
+    enabled: Boolean(applicationId) && enabled,
+  });
+}
+
+export function useSubmitDecision(applicationId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: DecisionSubmitPayload) =>
+      apiClient<DecisionAcceptedResponse>(
+        `applications/${encodeURIComponent(applicationId)}/decision`,
+        {
+          method: "POST",
+          body: payload,
+        },
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.applicationDetail(applicationId),
+      });
+    },
+  });
+}
+
+export function useApplicationAudit(applicationId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.auditApplication(applicationId),
+    queryFn: () =>
+      apiClient<ApplicationAuditResponse>(
+        `applications/${encodeURIComponent(applicationId)}/audit`,
+      ),
+    enabled: Boolean(applicationId) && enabled,
+  });
+}
+
+export function useApplicationAuditVerify(applicationId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiClient<ApplicationAuditVerifyResponse>(
+        `applications/${encodeURIComponent(applicationId)}/audit/verify`,
+      ),
+    onSuccess: (data) => {
+      queryClient.setQueryData<ApplicationAuditResponse>(
+        queryKeys.auditApplication(applicationId),
+        {
+          application_id: data.application_id,
+          events: data.events,
+        },
+      );
+    },
+  });
+}
+
+export function useGlobalAuditVerify() {
+  return useMutation({
+    mutationFn: ({ fromSeq, toSeq }: { fromSeq?: number | null; toSeq?: number | null } = {}) => {
+      const params = new URLSearchParams();
+      if (fromSeq && fromSeq >= 1) {
+        params.set("from_seq", String(fromSeq));
+      }
+      if (toSeq && toSeq >= 1) {
+        params.set("to_seq", String(toSeq));
+      }
+      const qs = params.toString();
+      return apiClient<AuditChainVerifyResponse>(qs ? `audit/verify?${qs}` : "audit/verify");
+    },
+  });
+}
+
+export function useReviewersInfinite(limit = 50, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.adminReviewers(limit),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams();
+      params.set("limit", String(limit));
+      if (pageParam) {
+        params.set("cursor", pageParam);
+      }
+      return apiClient<ReviewerListResponse>(`admin/reviewers?${params.toString()}`);
+    },
+    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+    enabled,
+  });
+}
+
+export function useCreateReviewer() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: CreateReviewerPayload) =>
+      apiClient<ReviewerWithApiKeyResponse>("admin/reviewers", {
+        method: "POST",
+        body: payload,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.adminReviewersRoot,
+      });
+    },
+  });
+}
+
+export function useRotateReviewerKey() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (reviewerId: string) =>
+      apiClient<ReviewerWithApiKeyResponse>(
+        `admin/reviewers/${encodeURIComponent(reviewerId)}/rotate-key`,
+        { method: "POST" },
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.adminReviewersRoot,
+      });
+    },
+  });
+}
+
+export function useDeactivateReviewer() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (reviewerId: string) =>
+      apiClient<ReviewerView>(
+        `admin/reviewers/${encodeURIComponent(reviewerId)}/deactivate`,
+        { method: "POST" },
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.adminReviewersRoot,
+      });
     },
   });
 }

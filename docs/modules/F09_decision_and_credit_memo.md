@@ -2,7 +2,7 @@
 
 | Status | Tasks | Code |
 |---|---|---|
-| NOT STARTED | `FE-10` | `src/components/review/{decision-dock,credit-memo-viewer,stale-run-dialog}.tsx` |
+| DONE (`2026-12-04`) | `FE-10` | `src/components/review/{decision-dock,credit-memo-viewer,stale-run-dialog}.tsx`, `src/lib/{types,queries}.ts` |
 
 ## 1. Purpose
 Enforce LoanLens's core human-in-the-loop governance (`R-11`, `D-009`, `D-012`, `D-024`, `M13`): capture authenticated underwriter decisions (`APPROVED` → `REFERRED_FOR_SANCTION`, `REJECTED` → `REJECTED`), validate comments and Segregation of Duties, recover gracefully from stale analysis conflicts, and present the reproducible deterministic Markdown **Credit Memo**.
