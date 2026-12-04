@@ -3,6 +3,7 @@ import {
   FindingSource,
   Severity,
   TextMethod,
+  TxnCategory,
   type FindingView,
   type ManifestEntry,
   type ManifestView,
@@ -303,4 +304,64 @@ export function splitHighlightedQuote(
   }
 
   return segments.length > 0 ? segments : [{ text: pageText, highlighted: false }];
+}
+
+export const CREDIT_TXN_CATEGORIES: readonly TxnCategory[] = [
+  TxnCategory.OPERATING_REVENUE,
+  TxnCategory.OWNER_CAPITAL,
+  TxnCategory.LOAN_DISBURSAL,
+  TxnCategory.SELF_TRANSFER,
+  TxnCategory.RELATED_PARTY_CREDIT,
+  TxnCategory.CASH_DEPOSIT,
+  TxnCategory.REFUND_REVERSAL,
+  TxnCategory.INTEREST_INCOME,
+  TxnCategory.OTHER_CREDIT,
+];
+
+export const DEBIT_TXN_CATEGORIES: readonly TxnCategory[] = [
+  TxnCategory.EMI_REPAYMENT,
+  TxnCategory.SUPPLIER_PAYMENT,
+  TxnCategory.SALARY_PAYROLL,
+  TxnCategory.TAX_PAYMENT,
+  TxnCategory.RENT_UTILITIES,
+  TxnCategory.CASH_WITHDRAWAL,
+  TxnCategory.RELATED_PARTY_DEBIT,
+  TxnCategory.SELF_TRANSFER_OUT,
+  TxnCategory.BANK_CHARGES,
+  TxnCategory.BOUNCE_RETURN,
+  TxnCategory.OTHER_DEBIT,
+];
+
+export const OWNER_SELF_TRANSFER_CATEGORIES: readonly TxnCategory[] = [
+  TxnCategory.OWNER_CAPITAL,
+  TxnCategory.SELF_TRANSFER,
+  TxnCategory.SELF_TRANSFER_OUT,
+];
+
+const TXN_CATEGORY_LABELS: Record<TxnCategory, string> = {
+  [TxnCategory.OPERATING_REVENUE]: "Operating Revenue",
+  [TxnCategory.OWNER_CAPITAL]: "Owner Capital",
+  [TxnCategory.LOAN_DISBURSAL]: "Loan Disbursal",
+  [TxnCategory.SELF_TRANSFER]: "Self Transfer (In)",
+  [TxnCategory.RELATED_PARTY_CREDIT]: "Related Party Credit",
+  [TxnCategory.CASH_DEPOSIT]: "Cash Deposit",
+  [TxnCategory.REFUND_REVERSAL]: "Refund / Reversal",
+  [TxnCategory.INTEREST_INCOME]: "Interest Income",
+  [TxnCategory.OTHER_CREDIT]: "Other Credit",
+  [TxnCategory.EMI_REPAYMENT]: "EMI Repayment",
+  [TxnCategory.SUPPLIER_PAYMENT]: "Supplier Payment",
+  [TxnCategory.SALARY_PAYROLL]: "Salary & Payroll",
+  [TxnCategory.TAX_PAYMENT]: "Tax Payment",
+  [TxnCategory.RENT_UTILITIES]: "Rent & Utilities",
+  [TxnCategory.CASH_WITHDRAWAL]: "Cash Withdrawal",
+  [TxnCategory.RELATED_PARTY_DEBIT]: "Related Party Debit",
+  [TxnCategory.SELF_TRANSFER_OUT]: "Self Transfer (Out)",
+  [TxnCategory.BANK_CHARGES]: "Bank Charges",
+  [TxnCategory.BOUNCE_RETURN]: "Bounce / Return",
+  [TxnCategory.OTHER_DEBIT]: "Other Debit",
+  [TxnCategory.UNCLASSIFIED]: "Unclassified",
+};
+
+export function formatTxnCategoryLabel(category: TxnCategory): string {
+  return TXN_CATEGORY_LABELS[category] ?? category;
 }

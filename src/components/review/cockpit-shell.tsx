@@ -28,6 +28,7 @@ import { EvidenceDrawer } from "@/components/review/evidence-drawer";
 import { FindingsPanel } from "@/components/review/findings-panel";
 import { ManifestPanel } from "@/components/review/manifest-panel";
 import { TierCard } from "@/components/review/tier-card";
+import { TransactionLedger } from "@/components/review/transaction-ledger";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApplicationStatusBadge, RiskTierBadge } from "@/components/ui/status-pills";
@@ -831,14 +832,13 @@ export function CockpitShell({
             transactionsSlot ? (
               transactionsSlot(slotContext)
             ) : (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Transaction Ledger ({transactionCount})</CardTitle>
-                </CardHeader>
-                <CardContent className="text-xs text-ink-secondary">
-                  Filterable Transaction Ledger mounts in FE-09.
-                </CardContent>
-              </Card>
+              <TransactionLedger
+                applicationId={applicationId}
+                analysisRunId={analysisRun?.id ?? selectedRunId ?? null}
+                activePage={selectedPage}
+                onSelectPage={(pageNo) => handleSelectPage(pageNo)}
+                onSelectManifest={() => handleSelectTab("manifest")}
+              />
             )
           ) : null}
 

@@ -2,7 +2,7 @@
 
 | Status | Tasks | Code |
 |---|---|---|
-| NOT STARTED | `FE-09` | `src/components/review/transaction-ledger.tsx`, `src/components/review/transaction-filters.tsx` |
+| DONE (`2026-12-04`) | `FE-09` | `src/components/review/{transaction-ledger,transaction-filters}.tsx`, `src/lib/{types,queries,review-utils}.ts` |
 
 ## 1. Purpose
 Enable underwriters to audit the extracted, classified bank transaction ledger (`GET /api/v1/applications/{id}/transactions`) with fast multi-facet filtering (`category`, `direction`, date range), instant running-balance verification alerts (`balance_check_ok`), `rule_tags` inspection, and 1-click `[p.{page_number}]` jumps into the Evidence Drawer (`M06`, `M07`, `D-047`..`D-049`).

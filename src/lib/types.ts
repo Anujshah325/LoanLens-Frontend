@@ -415,6 +415,33 @@ export interface PageEvidenceView {
   method: ClassificationMethod;
 }
 
+export interface TransactionView {
+  id: string;
+  document_id?: string;
+  submission_id?: string;
+  row_index?: number;
+  page_number: number;
+  txn_date: string;
+  value_date?: string | null;
+  narration: string;
+  reference?: string | null;
+  direction: TxnDirection;
+  amount: string;
+  balance: string | null;
+  balance_check_ok: boolean | null;
+  counterparty_key?: string | null;
+  rule_tags: string[];
+  category: TxnCategory;
+  confidence: string | null;
+  method: ClassificationMethod;
+}
+
+export interface TransactionListResponse {
+  items: TransactionView[];
+  transactions?: TransactionView[];
+  next_cursor: string | null;
+}
+
 export interface AuditEventView {
   seq: number;
   event_id: string;

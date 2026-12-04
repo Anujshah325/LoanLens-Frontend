@@ -23,6 +23,9 @@ import {
   type ReviewerView,
   type SubmissionCompleteResponse,
   type SubmissionView,
+  type TransactionListResponse,
+  type TxnCategory,
+  type TxnDirection,
 } from "@/lib/types";
 
 export interface ApplicationsListFilters {
@@ -36,6 +39,15 @@ export interface FindingsFilters {
   runId?: string | null;
   severity?: Severity | null;
   source?: FindingSource | null;
+}
+
+export interface TransactionsFilters {
+  runId?: string | null;
+  category?: TxnCategory | null;
+  direction?: TxnDirection | null;
+  from?: string | null;
+  to?: string | null;
+  limit?: number;
 }
 
 export interface FindingsResponse {
@@ -81,6 +93,18 @@ export const queryKeys = {
     ] as const,
   pageEvidence: (applicationId: string, pageNumber: number, runId?: string | null) =>
     ["applications", "page-evidence", applicationId, pageNumber, runId ?? "current"] as const,
+  transactions: (applicationId: string, filters: TransactionsFilters = {}) =>
+    [
+      "applications",
+      "transactions",
+      applicationId,
+      filters.runId ?? "current",
+      filters.category ?? "ALL",
+      filters.direction ?? "ALL",
+      filters.from ?? "",
+      filters.to ?? "",
+      filters.limit ?? 50,
+    ] as const,
 };
 
 export function useSession() {
@@ -383,6 +407,56 @@ export function usePageEvidence(
   return useQuery({
     ...buildPageEvidenceQueryOptions(applicationId, safePage, runId),
     enabled: Boolean(applicationId) && safePage > 0 && enabled,
+  });
+}
+
+function buildTransactionsPath(
+  applicationId: string,
+  filters: TransactionsFilters,
+  cursor?: string,
+): string {
+  const params = new URLSearchParams();
+  if (filters.runId) {
+    params.set("analysis_run_id", filters.runId);
+  }
+  if (filters.category) {
+    params.set("category", filters.category);
+  }
+  if (filters.direction) {
+    params.set("direction", filters.direction);
+  }
+  if (filters.from) {
+    params.set("from", filters.from);
+  }
+  if (filters.to) {
+    params.set("to", filters.to);
+  }
+  params.set("limit", String(filters.limit ?? 50));
+  if (cursor) {
+    params.set("cursor", cursor);
+  }
+  return `applications/${encodeURIComponent(applicationId)}/transactions?${params.toString()}`;
+}
+
+export function useTransactionsInfinite(
+  applicationId: string,
+  filters: TransactionsFilters = {},
+  enabled = true,
+) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.transactions(applicationId, filters),
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }): Promise<TransactionListResponse> => {
+      const res = await apiClient<TransactionListResponse>(
+        buildTransactionsPath(applicationId, filters, pageParam),
+      );
+      return {
+        items: res.items ?? res.transactions ?? [],
+        next_cursor: res.next_cursor ?? null,
+      };
+    },
+    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+    enabled: Boolean(applicationId) && enabled,
   });
 }
 
