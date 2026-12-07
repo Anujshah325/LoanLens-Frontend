@@ -463,9 +463,9 @@ describe("Review Cockpit Shell & Manifest (FE-07)", () => {
     const { container } = renderWithQuery(<CockpitShell applicationId="app-1" />);
 
     expect(await screen.findByText("Kaveri Precision Castings")).toBeInTheDocument();
-    expect(screen.getByText("Verified Monthly Revenue")).toBeInTheDocument();
+    expect(screen.getByText("Verified monthly revenue")).toBeInTheDocument();
     expect(await screen.findByText(/Within (Policy|Limit)/i)).toBeInTheDocument();
-    expect(screen.getByText(/2 Vision p\./i)).toBeInTheDocument();
+    expect(screen.getByText(/2 AI-read pages/i)).toBeInTheDocument();
     await waitFor(() => {
       expect(container.querySelector(".recharts-responsive-container")).not.toBeNull();
     });
@@ -478,11 +478,11 @@ describe("Review Cockpit Shell & Manifest (FE-07)", () => {
     await waitFor(() => {
       expect(mockSearch).toContain("runId=run-old-0");
       expect(
-        screen.getByText(/Viewing Superseded Analysis Run.*Switch to Current Run to decide\./i),
+        screen.getByText(/You are viewing an older analysis.*Switch to the latest analysis to record a decision\./i),
       ).toBeInTheDocument();
     });
 
-    await user.click(screen.getAllByRole("button", { name: "Switch to Current Run" })[0]!);
+    await user.click(screen.getAllByRole("button", { name: "Switch to latest analysis" })[0]!);
     await waitFor(() => {
       expect(mockSearch).not.toContain("runId=run-old-0");
     });
@@ -496,25 +496,25 @@ describe("Review Cockpit Shell & Manifest (FE-07)", () => {
     renderWithQuery(<CockpitShell applicationId="app-4" />);
 
     expect(await screen.findByText("Deccan Foundry Works")).toBeInTheDocument();
-    expect(screen.getByText(/System Degradation Indicator:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Some automated checks did not complete\./i)).toBeInTheDocument();
     expect(screen.getByText("Not Computable")).toBeInTheDocument();
     expect(screen.getByText("FND_SYS_CLASSIFIER_DEGRADED")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("tab", { name: /Manifest/i }));
+    await user.click(screen.getByRole("tab", { name: /Documents/i }));
 
     await waitFor(() => {
       expect(mockSearch).toContain("tab=manifest");
     });
 
     expect(
-      await screen.findByText(/Missing Mandatory: GST Return \(GST_RETURN\)/i),
+      await screen.findByText(/Missing: GST Return/i),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Skipped (Duplicate Statement — excluded from totals)"),
+      screen.getByText("Duplicate statement — left out of the totals"),
     ).toBeInTheDocument();
-    expect(screen.getByText("WHOLE_FILE Mismatch")).toBeInTheDocument();
+    expect(screen.getByText("Doesn't match its label")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "p.27" })).toBeInTheDocument();
-    expect(screen.getByText(/Duplicate Files Detected/i)).toBeInTheDocument();
+    expect(screen.getByText(/Duplicate files left out of the totals/i)).toBeInTheDocument();
 
     const pageBtn = screen.getByRole("button", { name: /\[p\.1–p\.18\]/i });
     await user.click(pageBtn);

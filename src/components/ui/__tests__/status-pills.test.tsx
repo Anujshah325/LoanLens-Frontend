@@ -23,6 +23,7 @@ describe("status and provenance pills", () => {
     expect(screen.getByText("Referred for Sanction")).toBeInTheDocument();
     expect(screen.getByText("Tier 4 · Critical")).toBeInTheDocument();
     expect(screen.getByText("CRITICAL")).toBeInTheDocument();
-    expect(screen.getByText("LLM_VISION")).toBeInTheDocument();
+    expect(screen.getByText("AI-transcribed image")).toBeInTheDocument();
+    expect(screen.getByTitle("LLM_VISION")).toBeInTheDocument();
   });
 });

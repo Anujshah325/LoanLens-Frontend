@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApplicationStatusBadge } from "@/components/ui/status-pills";
 import { ApiError, formatApiErrorMessage } from "@/lib/errors";
+import { applicationStatusLabel, severityLabel } from "@/lib/labels";
 import { formatDocTypeLabel } from "@/lib/policy-utils";
 import {
   queryKeys,
@@ -255,7 +256,7 @@ export function SubmissionStudio({ applicationId }: { applicationId: string }) {
   const carriedCount = openSub?.files.filter((f) => f.carried_from_file_id !== null).length ?? 0;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5 pb-20">
+    <div className="mx-auto max-w-6xl space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border-subtle pb-4">
         <div className="space-y-1">
           <Link
@@ -267,13 +268,14 @@ export function SubmissionStudio({ applicationId }: { applicationId: string }) {
           </Link>
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-xl font-semibold tracking-tight text-ink-primary">
-              Document Submission Studio
+              Upload documents
             </h1>
             <ApplicationStatusBadge status={app.status} />
           </div>
-          <p className="font-mono text-xs text-ink-muted">
-            {app.external_ref ?? app.id} · Policy {app.policy_profile_key} ·{" "}
-            {localUploadMode ? "Direct API Upload (Dev)" : "Presigned S3 POST"}
+          <p className="text-xs text-ink-muted">
+            <span className="font-mono">{app.external_ref ?? app.id}</span> · Policy{" "}
+            <span className="font-mono">{app.policy_profile_key}</span>
+            {localUploadMode ? " · Local upload (dev)" : ""}
           </p>
         </div>
       </div>
@@ -283,7 +285,8 @@ export function SubmissionStudio({ applicationId }: { applicationId: string }) {
           <CardContent className="flex items-center gap-3 py-8 text-sm text-ink-secondary">
             <Lock className="h-5 w-5 text-ink-muted" aria-hidden="true" />
             <span>
-              Application is decided ({app.status}) and immutable. New submissions are disabled.
+              This application has been decided ({applicationStatusLabel(app.status)}), so no new
+              documents can be added.
             </span>
           </CardContent>
         </Card>
@@ -294,8 +297,8 @@ export function SubmissionStudio({ applicationId }: { applicationId: string }) {
             <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
               <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
-                Completing a new submission version will supersede older submissions and active
-                analysis runs, restarting analysis cleanly (D-014).
+                Submitting a new version replaces the current one and restarts the analysis from
+                scratch.
               </span>
             </div>
           ) : null}
@@ -313,12 +316,11 @@ export function SubmissionStudio({ applicationId }: { applicationId: string }) {
           {!openSub ? (
             <Card>
               <CardHeader>
-                <CardTitle>Open a Document Submission</CardTitle>
+                <CardTitle>Start a document upload</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 text-sm">
                 <p className="text-ink-secondary">
-                  Upload either one combined unlabelled PDF, labelled individual documents, or a
-                  mix of both (D-031).
+                  Upload one combined PDF, separate labelled documents, or a mix of both.
                 </p>
 
                 {carryCandidates.length > 0 ? (
@@ -326,11 +328,11 @@ export function SubmissionStudio({ applicationId }: { applicationId: string }) {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="font-semibold text-ink-primary">
-                          Carry Forward Valid Files (Recommended for Missing Docs)
+                          Re-use files from an earlier version (recommended)
                         </p>
                         <p className="text-xs text-ink-secondary">
-                          Copies validated files by reference without re-uploading so you only add
-                          or replace what changed.
+                          Keeps the files that were already accepted, so you only add or replace
+                          what changed.
                         </p>
                       </div>
                     </div>
@@ -392,11 +394,11 @@ export function SubmissionStudio({ applicationId }: { applicationId: string }) {
             <>
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-subtle bg-surface px-4 py-3 text-xs">
                 <div className="flex items-center gap-2">
-                  <span className="font-mono font-semibold text-ink-primary">
-                    Open Draft: Submission v{openSub.version_no}
+                  <span className="font-semibold text-ink-primary">
+                    Version {openSub.version_no}
                   </span>
-                  <span className="rounded border border-sky-200 bg-sky-50 px-2 py-0.5 font-mono text-[11px] text-sky-800">
-                    PENDING_UPLOAD
+                  <span className="rounded border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] text-sky-800">
+                    Draft · not submitted yet
                   </span>
                   {carriedCount > 0 ? (
                     <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] text-blue-800">
@@ -407,7 +409,7 @@ export function SubmissionStudio({ applicationId }: { applicationId: string }) {
                 <span className="text-ink-muted">
                   {imagesEnabled
                     ? "Accepted: PDF, JPEG, PNG (max 25 MB each)"
-                    : "Accepted: PDF only (JPEG/PNG images enable in P1-15)"}
+                    : "Accepted: PDF only (max 25 MB each)"}
                 </span>
               </div>
 
@@ -416,12 +418,12 @@ export function SubmissionStudio({ applicationId }: { applicationId: string }) {
                 {/* Mode A: Combined Pack */}
                 <Card>
                   <CardHeader>
-                    <CardTitle>Mode A · Combined Unlabelled Pack</CardTitle>
+                    <CardTitle>Option 1 · One combined file</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-3 text-sm">
                     <p className="text-xs text-ink-secondary">
-                      Upload one multi-document borrower PDF without labels. LoanLens automatically
-                      splits pages into bank statements, GST, ITR, and KYC documents.
+                      Have everything in one PDF? Upload it as is. LoanLens finds the bank
+                      statements, GST returns, ITRs and KYC pages inside it automatically.
                     </p>
                     <label
                       htmlFor="combined-pack-input"
@@ -429,7 +431,7 @@ export function SubmissionStudio({ applicationId }: { applicationId: string }) {
                     >
                       <UploadCloud className="mb-2 h-6 w-6 text-accent" aria-hidden="true" />
                       <span className="text-xs font-semibold text-ink-primary">
-                        Choose Combined PDF File(s)
+                        Choose file(s)
                       </span>
                       <span className="mt-1 text-[11px] text-ink-muted">
                         Up to 25 MB per file · Max 50 files per submission
@@ -452,18 +454,18 @@ export function SubmissionStudio({ applicationId }: { applicationId: string }) {
                 {/* Mode B: Labelled Individual Documents */}
                 <Card>
                   <CardHeader>
-                    <CardTitle>Mode B · Labelled Per-Document Checklist</CardTitle>
+                    <CardTitle>Option 2 · Upload each document</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-3">
                     <p className="text-xs text-ink-secondary">
-                      Upload labelled files mapped to this policy&apos;s required documents. LoanLens
-                      verifies every label and flags mismatches.
+                      Upload each document against the checklist this policy requires. LoanLens
+                      checks each file really is what it is labelled as.
                     </p>
 
                     <div className="divide-y divide-border-subtle rounded-md border border-border-subtle">
                       {requiredDocs.length === 0 ? (
                         <p className="px-3 py-2 text-xs text-ink-muted">
-                          Loading policy required documents...
+                          Loading the required documents…
                         </p>
                       ) : (
                         requiredDocs.map((reqDoc) => {
@@ -492,8 +494,12 @@ export function SubmissionStudio({ applicationId }: { applicationId: string }) {
                                   <p className="font-medium text-ink-primary">
                                     {formatDocTypeLabel(reqDoc.type)}
                                   </p>
-                                  <p className="font-mono text-[10px] text-ink-muted">
-                                    {reqDoc.type} · Missing: {reqDoc.severity_if_missing}
+                                  <p className="text-[10px] text-ink-muted">
+                                    {hasMatch
+                                      ? "Uploaded"
+                                      : `Required · flagged as ${severityLabel(
+                                          reqDoc.severity_if_missing,
+                                        ).toLowerCase()} priority if missing`}
                                   </p>
                                 </div>
                               </div>
@@ -531,7 +537,7 @@ export function SubmissionStudio({ applicationId }: { applicationId: string }) {
                       >
                         {ALL_UPLOADABLE_DOC_TYPES.map((dt) => (
                           <option key={dt} value={dt}>
-                            {formatDocTypeLabel(dt)} ({dt})
+                            {formatDocTypeLabel(dt)}
                           </option>
                         ))}
                       </select>
@@ -539,7 +545,7 @@ export function SubmissionStudio({ applicationId }: { applicationId: string }) {
                         htmlFor="upload-custom-doc"
                         className="inline-flex h-8 cursor-pointer items-center rounded-md border border-border-subtle bg-white px-3 text-xs font-medium text-ink-primary hover:bg-muted-well"
                       >
-                        Add Labelled File
+                        Upload other document
                         <input
                           id="upload-custom-doc"
                           type="file"
@@ -561,14 +567,14 @@ export function SubmissionStudio({ applicationId }: { applicationId: string }) {
               <Card>
                 <CardHeader>
                   <CardTitle>
-                    Staged Files ({openSub.files.length} persisted
-                    {activeUploads.length > 0 ? ` · ${activeUploads.length} active` : ""})
+                    Files in this version ({openSub.files.length}
+                    {activeUploads.length > 0 ? ` · ${activeUploads.length} uploading` : ""})
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
                   {openSub.files.length === 0 && activeUploads.length === 0 ? (
                     <p className="p-5 text-xs text-ink-muted">
-                      No files attached yet. Add a combined PDF or labelled documents above.
+                      No files yet. Add a combined file or individual documents above.
                     </p>
                   ) : (
                     <div className="divide-y divide-border-subtle">
@@ -631,12 +637,14 @@ export function SubmissionStudio({ applicationId }: { applicationId: string }) {
                                 <span className="font-medium text-ink-primary">
                                   {file.original_filename ?? file.id.slice(0, 8)}
                                 </span>
-                                <span className="rounded border border-border-subtle bg-muted-well px-1.5 py-0.5 font-mono text-[10px]">
-                                  {file.declared_doc_type ?? "COMBINED_AUTO"}
+                                <span className="rounded border border-border-subtle bg-muted-well px-1.5 py-0.5 text-[10px]">
+                                  {file.declared_doc_type
+                                    ? formatDocTypeLabel(file.declared_doc_type)
+                                    : "Combined · auto-detect"}
                                 </span>
                                 {file.carried_from_file_id ? (
                                   <span className="rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] text-blue-800">
-                                    Carried Forward
+                                    From earlier version
                                   </span>
                                 ) : null}
                                 {isMissingInStorage ? (
@@ -654,7 +662,7 @@ export function SubmissionStudio({ applicationId }: { applicationId: string }) {
                               onClick={() => void handleRemoveFile(file)}
                               disabled={deleteFileMutation.isPending}
                               aria-label={`Remove ${file.original_filename ?? file.id}`}
-                              title="Unlink from this draft submission (storage objects remain immutable)"
+                              title="Remove from this draft (the original upload stays archived)"
                             >
                               <Trash2 className="h-3.5 w-3.5 text-red-600" aria-hidden="true" />
                               <span className="text-red-700">Remove</span>
@@ -668,15 +676,14 @@ export function SubmissionStudio({ applicationId }: { applicationId: string }) {
               </Card>
 
               {/* Sticky Footer */}
-              <div className="fixed right-0 bottom-0 left-0 z-30 border-t border-border-subtle bg-surface/95 px-6 py-3 backdrop-blur">
-                <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+              <div className="sticky bottom-0 z-20 -mx-3 border-t border-border-subtle bg-surface/95 px-4 py-3 backdrop-blur sm:-mx-5 sm:px-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="text-xs text-ink-secondary">
-                    Staged{" "}
-                    <span className="font-mono font-semibold text-ink-primary">
-                      {openSub.files.length} file(s)
+                    <span className="font-semibold text-ink-primary">
+                      {openSub.files.length} {openSub.files.length === 1 ? "file" : "files"}
                     </span>
-                    {carriedCount > 0 ? ` (${carriedCount} carried forward)` : ""} in Submission v
-                    {openSub.version_no}
+                    {carriedCount > 0 ? ` (${carriedCount} from an earlier version)` : ""} ready in
+                    version {openSub.version_no}
                   </p>
                   <Button
                     type="button"
@@ -689,7 +696,7 @@ export function SubmissionStudio({ applicationId }: { applicationId: string }) {
                   >
                     <span>
                       {completeMutation.isPending
-                        ? "Completing & Enqueueing..."
+                        ? "Submitting…"
                         : "Complete & Submit for Analysis"}
                     </span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />

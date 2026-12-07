@@ -48,10 +48,10 @@ const SEVERITY_PILL_STYLES: Record<Severity, { active: string; inactive: string 
 };
 
 const SOURCE_OPTIONS: Array<{ label: string; value: FindingSource | null }> = [
-  { label: "All Sources", value: null },
-  { label: "RULE", value: FindingSource.RULE },
-  { label: "AI", value: FindingSource.AI },
-  { label: "SYSTEM", value: FindingSource.SYSTEM },
+  { label: "All sources", value: null },
+  { label: "Rule checks", value: FindingSource.RULE },
+  { label: "AI review", value: FindingSource.AI },
+  { label: "System", value: FindingSource.SYSTEM },
 ];
 
 function isEditableElement(target: EventTarget | null): boolean {

@@ -378,7 +378,7 @@ describe("Findings Explorer & Slide-Over Evidence Inspector (FE-08)", () => {
     // First finding has 7 citations: 5 shown inline + "+2 more" toggle
     expect(screen.getByRole("button", { name: "+2 more" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "+2 more" }));
-    expect(screen.getByRole("button", { name: /\[p\.20\]/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Page 20\b/ })).toBeInTheDocument();
 
     // Keyboard j / k navigation updates selected finding without scrolling crash
     expect(cards[0]).toHaveAttribute("data-selected", "true");
@@ -398,7 +398,7 @@ describe("Findings Explorer & Slide-Over Evidence Inspector (FE-08)", () => {
     });
 
     // Source filter triggers server /findings?source=AI
-    await user.click(screen.getByRole("button", { name: "AI" }));
+    await user.click(screen.getByRole("button", { name: "AI review" }));
     await waitFor(() => {
       expect(capturedFindingQueries.some((q) => q.includes("source=AI"))).toBe(true);
       expect(screen.getByText("Recurring Round-Figure Transfers")).toBeInTheDocument();
@@ -412,14 +412,13 @@ describe("Findings Explorer & Slide-Over Evidence Inspector (FE-08)", () => {
 
     expect(await screen.findByText("Declared vs. verified variance")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /\[p\.14\]/ }));
+    await user.click(screen.getByRole("button", { name: /^Page 14\b/ }));
 
-    expect(await screen.findByText("Page 14")).toBeInTheDocument();
-    expect(mockSearch).toContain("page=14");
+    await waitFor(() => expect(mockSearch).toContain("page=14"));
     expect(screen.getByText("hdfc_apr_sep.pdf")).toBeInTheDocument();
     expect(screen.getByText("p. 4 in file")).toBeInTheDocument();
     expect(screen.getByText("LLM Vision Transcription")).toBeInTheDocument();
-    expect(screen.getByText("LLM_VISION")).toBeInTheDocument();
+    expect(screen.getByText("AI-transcribed image")).toBeInTheDocument();
     expect(screen.getByText("Vision confidence: 89%")).toBeInTheDocument();
 
     // Script tags inside page_text render strictly as escaped plain text
@@ -435,14 +434,14 @@ describe("Findings Explorer & Slide-Over Evidence Inspector (FE-08)", () => {
 
     // Keyboard ] steps to page 15, [ steps back to page 14
     fireEvent.keyDown(window, { key: "]" });
-    expect(await screen.findByText("Page 15")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Page 15" })).toBeInTheDocument();
     expect(mockSearch).toContain("page=15");
 
     fireEvent.keyDown(window, { key: "[" });
-    expect(await screen.findByText("Page 14")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Page 14" })).toBeInTheDocument();
 
     // Clicking AI finding quote citation highlights quote inside page 15 safely
-    await user.click(screen.getByRole("button", { name: /^\[p\.15\]$/ }));
+    await user.click(screen.getByRole("button", { name: /^Page 15$/ }));
     const mark = await screen.findByText("NEFT ROUND TRANSFER");
     expect(mark.tagName).toBe("MARK");
   });
@@ -453,14 +452,14 @@ describe("Findings Explorer & Slide-Over Evidence Inspector (FE-08)", () => {
 
     expect(await screen.findByText("Classifier Batch Degraded")).toBeInTheDocument();
 
-    const manifestChip = screen.getByRole("button", { name: "[manifest]" });
+    const manifestChip = screen.getByRole("button", { name: "Document list" });
     await user.click(manifestChip);
 
     await waitFor(() => {
       expect(mockSearch).toContain("tab=manifest");
     });
     expect(
-      await screen.findByText(/Missing Mandatory: GST Return \(GST_RETURN\)/i),
+      await screen.findByText(/Missing: GST Return/i),
     ).toBeInTheDocument();
     expect(capturedPageCalls).not.toContain("null");
     expect(capturedPageCalls).not.toContain("undefined");

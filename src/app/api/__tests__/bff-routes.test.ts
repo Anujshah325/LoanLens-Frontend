@@ -12,6 +12,8 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
+import { GET as devModeGet } from "@/app/api/auth/dev-mode/route";
+import { POST as devLoginPost } from "@/app/api/auth/dev-login/route";
 import { POST as loginPost } from "@/app/api/auth/login/route";
 import { POST as logoutPost } from "@/app/api/auth/logout/route";
 import { GET as sessionGet } from "@/app/api/auth/session/route";
@@ -189,5 +191,75 @@ describe("BFF Auth & Proxy routes", () => {
     });
     expect(postRes.status).toBe(403);
     expect(postRes.cookies.get(SESSION_COOKIE_NAME)?.maxAge).toBe(0);
+  });
+
+  it("reports dev-mode availability and seals dev-login HttpOnly cookie without exposing raw key", async () => {
+    vi.stubEnv("FASTAPI_INTERNAL_URL", "http://backend.local:8000");
+    vi.stubEnv("SESSION_SECRET", "test-secret-key-at-least-32-characters-long");
+
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ dev_quick_login: true }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              api_key: "ll_ephemeral_dev_secret_key_9999",
+              reviewer: REVIEWER,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              error: { code: "ERR_NOT_FOUND", message: "Disabled", request_id: "r4" },
+            }),
+            { status: 404, headers: { "Content-Type": "application/json" } },
+          ),
+        ),
+    );
+
+    const modeRes = await devModeGet();
+    expect(modeRes.status).toBe(200);
+    expect(await modeRes.json()).toEqual({ enabled: true });
+
+    const devReq = new NextRequest("http://localhost:3000/api/auth/dev-login", {
+      method: "POST",
+      body: JSON.stringify({ role: ReviewerRole.INTAKE }),
+      headers: { "Content-Type": "application/json" },
+    });
+    const devRes = await devLoginPost(devReq);
+    const bodyText = await devRes.text();
+    expect(devRes.status).toBe(200);
+    expect(bodyText).not.toContain("ll_ephemeral_dev_secret_key_9999");
+    expect((JSON.parse(bodyText) as { reviewer: ReviewerView }).reviewer.role).toBe(
+      ReviewerRole.INTAKE,
+    );
+    expect(devRes.cookies.get(SESSION_COOKIE_NAME)?.httpOnly).toBe(true);
+
+    // Non-dev backend 404 is propagated cleanly
+    const prodReq = new NextRequest("http://localhost:3000/api/auth/dev-login", {
+      method: "POST",
+      body: JSON.stringify({ role: ReviewerRole.UNDERWRITER }),
+      headers: { "Content-Type": "application/json" },
+    });
+    const prodRes = await devLoginPost(prodReq);
+    expect(prodRes.status).toBe(404);
+
+    // Invalid role fails validation before contacting backend
+    const badReq = new NextRequest("http://localhost:3000/api/auth/dev-login", {
+      method: "POST",
+      body: JSON.stringify({ role: "BORROWER" }),
+      headers: { "Content-Type": "application/json" },
+    });
+    const badRes = await devLoginPost(badReq);
+    expect(badRes.status).toBe(422);
   });
 });

@@ -75,6 +75,11 @@ export function ApplicationsWorkqueue({ mode }: ApplicationsWorkqueueProps) {
   const [retryError, setRetryError] = useState<string | null>(null);
   const [retryingId, setRetryingId] = useState<string | null>(null);
 
+  const isUnfiltered =
+    activeTab === (mode === "queue" ? ApplicationStatus.IN_REVIEW : "ALL") &&
+    policyKey === "" &&
+    minTier === "";
+
   const { data: policiesData } = usePolicies();
   const retryMutation = useRetryApplication();
 
@@ -339,10 +344,52 @@ export function ApplicationsWorkqueue({ mode }: ApplicationsWorkqueueProps) {
             </div>
           ) : items.length === 0 ? (
             <div className="px-6 py-12 text-center">
-              <p className="text-sm font-medium text-ink-primary">No matching applications</p>
-              <p className="mt-1 text-xs text-ink-muted">
-                Adjust status tabs or filter criteria to inspect other cases.
-              </p>
+              {isUnfiltered && mode === "queue" ? (
+                <>
+                  <p className="text-sm font-medium text-ink-primary">
+                    Nothing waiting for review
+                  </p>
+                  <p className="mt-1 text-xs text-ink-muted">
+                    New cases appear here once their documents have been analysed.
+                  </p>
+                </>
+              ) : isUnfiltered ? (
+                <>
+                  <p className="text-sm font-medium text-ink-primary">No applications yet</p>
+                  <p className="mt-1 text-xs text-ink-muted">
+                    {canCreateOrMutate
+                      ? "Start by creating an application, then upload the borrower's documents."
+                      : "Applications created by the intake team will appear here."}
+                  </p>
+                  {canCreateOrMutate ? (
+                    <Link href="/applications/new" className="mt-4 inline-block">
+                      <Button size="sm">
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Create your first application</span>
+                      </Button>
+                    </Link>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <p className="text-sm font-medium text-ink-primary">No matching applications</p>
+                  <p className="mt-1 text-xs text-ink-muted">
+                    Try another status tab or clear the filters.
+                  </p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="mt-4"
+                    onClick={() => {
+                      setActiveTab(mode === "queue" ? ApplicationStatus.IN_REVIEW : "ALL");
+                      setPolicyKey("");
+                      setMinTier("");
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                </>
+              )}
             </div>
           ) : (
             <div className="overflow-x-auto">

@@ -7,6 +7,7 @@ import type { LoanApplicationApiPayload } from "@/lib/schemas";
 import {
   ApplicationStatus,
   FindingSource,
+  ReviewerRole,
   Severity,
   SubmissionStatus,
   type ApplicationAuditResponse,
@@ -75,6 +76,7 @@ export interface SessionState {
 
 export const queryKeys = {
   session: ["auth", "session"] as const,
+  devMode: ["auth", "dev-mode"] as const,
   readiness: ["platform", "ready"] as const,
   quickSearch: (prefix: string) => ["applications", "quick-search", prefix] as const,
   policies: ["policies", "list"] as const,
@@ -147,6 +149,36 @@ export function useLogin() {
         authenticated: true,
         reviewer: data.reviewer,
       });
+    },
+  });
+}
+
+export function useDevMode() {
+  return useQuery({
+    queryKey: queryKeys.devMode,
+    queryFn: () =>
+      rawRequest<{ enabled: boolean }>("/api/auth/dev-mode", {
+        method: "GET",
+      }),
+    staleTime: 60_000,
+    retry: false,
+  });
+}
+
+export function useDevLogin() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (role: ReviewerRole) =>
+      rawRequest<{ reviewer: ReviewerView }>("/api/auth/dev-login", {
+        method: "POST",
+        body: { role },
+      }),
+    onSuccess: (data) => {
+      queryClient.setQueryData<SessionState>(queryKeys.session, {
+        authenticated: true,
+        reviewer: data.reviewer,
+      });
+      void queryClient.invalidateQueries({ queryKey: ["applications"] });
     },
   });
 }

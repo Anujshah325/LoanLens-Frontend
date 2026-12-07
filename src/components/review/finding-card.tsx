@@ -7,6 +7,8 @@ import { CitationChip } from "@/components/review/citation-chip";
 import { Card, CardContent } from "@/components/ui/card";
 import { SeverityBadge } from "@/components/ui/status-pills";
 import { formatRatioPercent } from "@/lib/format";
+import { findingCategoryLabel, findingSourceLabel, humanizeCode } from "@/lib/labels";
+import { formatDocTypeLabel } from "@/lib/policy-utils";
 import { formatFindingValue } from "@/lib/review-utils";
 import { FindingSource, Severity, type FindingView } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -32,23 +34,41 @@ const SOURCE_META: Record<
   { label: string; classes: string; icon: typeof Code2 }
 > = {
   [FindingSource.RULE]: {
-    label: "RULE",
+    label: findingSourceLabel("RULE"),
     classes: "border-indigo-200 bg-indigo-50 text-indigo-800",
     icon: Code2,
   },
   [FindingSource.AI]: {
-    label: "AI",
+    label: findingSourceLabel("AI"),
     classes: "border-sky-200 bg-sky-50 text-sky-800",
     icon: Bot,
   },
   [FindingSource.SYSTEM]: {
-    label: "SYSTEM",
+    label: findingSourceLabel("SYSTEM"),
     classes: "border-amber-800/30 bg-amber-100 text-[#7C2D12]",
     icon: ShieldAlert,
   },
 };
 
 const MAX_INLINE_CITATIONS = 5;
+
+const VALUE_KEY_LABELS: Record<string, string> = {
+  doc_type: "Document",
+  difference_pct: "Difference",
+  error_class: "Error type",
+  node: "Step",
+};
+
+function valueKeyLabel(key: string): string {
+  return VALUE_KEY_LABELS[key] ?? humanizeCode(key);
+}
+
+function valueDisplay(key: string, raw: string): string {
+  if (key === "doc_type" || key.endsWith("_doc_type")) {
+    return formatDocTypeLabel(raw);
+  }
+  return formatFindingValue(key, raw);
+}
 
 export function FindingCard({
   finding,
@@ -86,14 +106,17 @@ export function FindingCard({
             <SeverityBadge severity={finding.severity} />
             <span
               className={cn(
-                "inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-[11px] font-semibold",
+                "inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-semibold",
                 sourceMeta.classes,
               )}
             >
               <SourceIcon className="h-3 w-3" aria-hidden="true" />
               <span>{sourceMeta.label}</span>
             </span>
-            <span className="font-mono text-xs font-medium text-ink-primary">
+            <span
+              className="font-mono text-[10px] text-ink-muted"
+              title="Reference code (audit trail)"
+            >
               {finding.code}
             </span>
             {finding.policy_rule_id ? (
@@ -103,11 +126,11 @@ export function FindingCard({
             ) : null}
           </div>
 
-          <div className="flex items-center gap-2 font-mono text-[11px] text-ink-muted">
+          <div className="flex items-center gap-2 text-[11px] text-ink-muted">
             {finding.confidence ? (
               <span>Confidence {formatRatioPercent(finding.confidence, 0)}</span>
             ) : null}
-            <span className="uppercase">{finding.category.replace(/_/g, " ")}</span>
+            <span>{findingCategoryLabel(finding.category)}</span>
           </div>
         </div>
 
@@ -123,9 +146,9 @@ export function FindingCard({
                 key={key}
                 className="inline-flex items-center gap-1 rounded border border-border-subtle bg-slate-50 px-2 py-0.5 text-[11px]"
               >
-                <span className="text-ink-secondary">{key}:</span>
+                <span className="text-ink-secondary">{valueKeyLabel(key)}:</span>
                 <span className="font-mono font-semibold text-ink-primary">
-                  {formatFindingValue(key, String(val))}
+                  {valueDisplay(key, String(val))}
                 </span>
               </span>
             ))}
@@ -135,7 +158,7 @@ export function FindingCard({
         <div className="flex flex-wrap items-center gap-1.5 border-t border-border-subtle pt-2.5">
           <span className="mr-1 text-[11px] font-medium text-ink-muted">Evidence:</span>
           {visibleCitations.length === 0 ? (
-            <span className="text-[11px] text-ink-muted">No citation references recorded.</span>
+            <span className="text-[11px] text-ink-muted">No evidence references recorded.</span>
           ) : (
             visibleCitations.map((citation, idx) => (
               <CitationChip

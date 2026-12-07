@@ -200,9 +200,9 @@ test("UNDERWRITER lifecycle: queue, historic run switch, Findings/Txns/Manifest/
 
   // Historic run selector (?runId=SUPERSEDED) + switch back to current
   await page.locator("#cockpit-run-selector").selectOption("cccccccc-cccc-4ccc-8ccc-ccccccccccc0");
-  await expect(page.getByText(/Viewing Superseded Analysis Run/i)).toBeVisible();
-  await page.getByRole("button", { name: "Switch to Current Run" }).first().click();
-  await expect(page.getByText(/Viewing Superseded Analysis Run/i)).toHaveCount(0);
+  await expect(page.getByText(/You are viewing an older analysis \(/i)).toBeVisible();
+  await page.getByRole("button", { name: "Switch to latest analysis" }).first().click();
+  await expect(page.getByText(/You are viewing an older analysis \(/i)).toHaveCount(0);
 
   // Keyboard ArrowRight navigation across tabs -> Findings -> Transactions -> Cross-Doc & AI
   const overviewTab = page.getByRole("tab", { name: /Overview/i });
@@ -214,30 +214,30 @@ test("UNDERWRITER lifecycle: queue, historic run switch, Findings/Txns/Manifest/
   await expect(page.getByText("FND_XDOC_GST_VS_BANK")).toBeVisible();
   await page.keyboard.press("j");
   await page.keyboard.press("Enter");
-  await expect(page.getByText(/Page 14/i)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Page 14" })).toBeVisible();
   await expect(page.getByText(/LLM Vision Transcription/i)).toBeVisible();
 
-  await page.getByRole("button", { name: "[manifest]" }).click();
-  await expect(page.getByRole("tab", { name: /Manifest/i })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: "Document list" }).click();
+  await expect(page.getByRole("tab", { name: /Documents/i })).toHaveAttribute("aria-selected", "true");
   await expect(
-    page.getByRole("tabpanel", { name: "Manifest" }).getByText("deccan_gstr3b.pdf"),
+    page.getByRole("tabpanel", { name: /Documents/ }).getByText("deccan_gstr3b.pdf"),
   ).toBeVisible();
 
   // Transactions tab + INR ledger + [p.7] jump
   await page.getByRole("tab", { name: /Transactions/i }).click();
   await expect(page.getByText("NEFT INWARD BHARAT GEARS LTD")).toBeVisible();
-  await page.getByRole("button", { name: /\[p\.7\]/i }).click();
-  await expect(page.getByText(/Page 7/i)).toBeVisible();
+  await page.getByRole("button", { name: /^\[p\.7\]/i }).click();
+  await expect(page.getByRole("heading", { name: "Page 7" })).toBeVisible();
 
   // Cross-Doc & AI tab verification
-  await page.getByRole("tab", { name: /Cross-Doc & AI/i }).click();
+  await page.getByRole("tab", { name: /Cross-checks & AI/i }).click();
   await expect(page.getByText("2026-07")).toBeVisible();
   await expect(page.getByText("-₹4,50,000.00 (-37.5%)")).toBeVisible();
   await expect(page.getByText("1.12x")).toBeVisible();
   await expect(page.getByText("Below Min")).toBeVisible();
   await expect(page.getByText("45 days")).toBeVisible();
-  await page.getByRole("button", { name: /\[p\.14\]/i }).click();
-  await expect(page.getByText(/Page 14/i)).toBeVisible();
+  await page.getByRole("button", { name: /^Page 14\b/i }).first().click();
+  await expect(page.getByRole("heading", { name: "Page 14" })).toBeVisible();
 
   // Application Audit tab
   await page.getByRole("tab", { name: /^Audit/i }).click();
@@ -252,7 +252,7 @@ test("UNDERWRITER lifecycle: queue, historic run switch, Findings/Txns/Manifest/
 
   await approveRadio.check();
   await page
-    .getByLabel(/Underwriter Comments/i)
+    .getByLabel(/^Comments$/i)
     .fill("Sanction approved subject to monthly GST reconciliation.");
   await page.getByRole("button", { name: "Record Final Decision" }).click();
   await page.getByRole("button", { name: "Confirm Decision" }).click();
@@ -347,7 +347,7 @@ test("ADMIN lifecycle: Skip Link, Ctrl+K Command Palette, Provision/Rotate/Deact
 
   // ADMIN SoD check on Review Cockpit
   await page.goto(`/applications/${PRELOADED_APP_ID}/review`);
-  await expect(page.getByText(/Decisions can only be submitted by an Underwriter/i)).toBeVisible();
+  await expect(page.getByText(/Only underwriters can record decisions/i)).toBeVisible();
 
   assertNoRuntimeErrors();
 });
@@ -361,7 +361,7 @@ test("Mobile responsive viewport (390x844): Review Cockpit opens slide-over Deci
   await loginWithApiKey(page, "ll_e2e_underwriter_key", /\/queue$/);
   await page.goto(`/applications/${PRELOADED_APP_ID}/review`);
 
-  const dockButton = page.getByRole("button", { name: /Decision Dock/i });
+  const dockButton = page.getByRole("button", { name: /Open decision/i });
   await expect(dockButton).toBeVisible();
   await dockButton.click();
 

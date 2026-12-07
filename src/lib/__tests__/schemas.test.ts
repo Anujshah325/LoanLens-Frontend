@@ -5,6 +5,10 @@ import {
   buildApplicationPatchPayload,
   checkPolicyBounds,
   loanApplicationFormSchema,
+  loanApplicationInputSchema,
+  percentToRatioString,
+  ratioToPercentString,
+  toCreateApplicationPayload,
 } from "@/lib/schemas";
 import { ApplicationStatus, DocumentType, type ApplicationView, type PolicyListItem } from "@/lib/types";
 
@@ -26,6 +30,38 @@ function validPayload(overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
 }
+
+describe("interest rate percent <-> ratio strings", () => {
+  it("moves the decimal point without float maths", () => {
+    expect(percentToRatioString("16.5")).toBe("0.165000");
+    expect(percentToRatioString("0.0001")).toBe("0.000001");
+    expect(percentToRatioString("9")).toBe("0.090000");
+    expect(percentToRatioString("12.34567")).toBeNull();
+    expect(percentToRatioString("abc")).toBeNull();
+    expect(ratioToPercentString("0.165000")).toBe("16.5");
+    expect(ratioToPercentString("0.090000")).toBe("9");
+    expect(ratioToPercentString("0.001")).toBe("0.1");
+    expect(ratioToPercentString(null)).toBe("");
+  });
+
+  it("form accepts a percentage and sends the API a ratio", () => {
+    const inputs = {
+      ...validPayload({ declared_annual_turnover: "", requested_tenure_months: "24" }),
+      requested_interest_rate_annual: "16.5",
+    };
+    const parsed = loanApplicationInputSchema.parse(inputs);
+    expect(toCreateApplicationPayload(parsed).requested_interest_rate_annual).toBe("0.165000");
+    const rate = (v: string) =>
+      loanApplicationInputSchema.safeParse({ ...inputs, requested_interest_rate_annual: v })
+        .success;
+    expect(rate("")).toBe(true);
+    expect(rate("0.5")).toBe(true);
+    expect(rate("0")).toBe(false);
+    expect(rate("100")).toBe(false);
+    expect(rate("-5")).toBe(false);
+    expect(rate("12.34567")).toBe(false);
+  });
+});
 
 describe("loanApplicationFormSchema", () => {
   it("normalizes uppercase PAN/GSTIN and converts empty optional strings to null", () => {

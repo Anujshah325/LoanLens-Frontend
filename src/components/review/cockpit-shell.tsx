@@ -50,6 +50,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApplicationStatusBadge, RiskTierBadge } from "@/components/ui/status-pills";
 import { ApiError, formatApiErrorMessage } from "@/lib/errors";
 import { formatUtcTimestamp, shortChecksum, shortUuid } from "@/lib/format";
+import { runStatusLabel } from "@/lib/labels";
 import {
   useApplication,
   useApplicationManifest,
@@ -424,11 +425,11 @@ export function CockpitShell({
     { key: "transactions", label: "Transactions", count: transactionCount, icon: ReceiptText },
     {
       key: "cross-doc",
-      label: "Cross-Doc & AI",
+      label: "Cross-checks & AI",
       count: countCrossDocAndAiSignals(findings) || undefined,
       icon: Layers,
     },
-    { key: "manifest", label: "Manifest", count: manifestEntries.length, icon: FileSearch },
+    { key: "manifest", label: "Documents", count: manifestEntries.length, icon: FileSearch },
     { key: "memo", label: "Credit Memo", icon: FileText },
     { key: "audit", label: "Audit", icon: History },
   ];
@@ -595,7 +596,7 @@ export function CockpitShell({
               onClick={() => setMobileDockOpen(true)}
             >
               <PanelRightOpen className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{dockMode === "page-viewer" ? "Page Viewer" : "Decision Dock"}</span>
+              <span>{dockMode === "page-viewer" ? "Open page viewer" : "Open decision"}</span>
             </Button>
           </div>
         </div>
@@ -610,9 +611,8 @@ export function CockpitShell({
           <div className="flex items-center gap-2">
             <ShieldAlert className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
             <span>
-              <strong className="font-semibold">System Degradation Indicator:</strong> One or more
-              extraction or AI stages emitted <span className="font-mono">FND_SYS_*</span> warnings
-              and constrained the risk tier floor.
+              <strong className="font-semibold">Some automated checks did not complete.</strong>{" "}
+              The risk tier was raised to reflect this. Review the system findings before deciding.
             </span>
           </div>
           <button
@@ -620,7 +620,7 @@ export function CockpitShell({
             onClick={() => handleSelectTab("findings")}
             className="font-medium text-amber-900 underline hover:text-amber-950"
           >
-            Inspect findings →
+            Review system findings →
           </button>
         </div>
       ) : null}
@@ -634,8 +634,8 @@ export function CockpitShell({
           <div className="flex items-center gap-2">
             <History className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
             <span>
-              Viewing Superseded Analysis Run ({shortUuid(analysisRun?.id ?? selectedRunId)}) — Switch
-              to Current Run to decide.
+              You are viewing an older analysis ({shortUuid(analysisRun?.id ?? selectedRunId)}).
+              Switch to the latest analysis to record a decision.
             </span>
           </div>
           <Button
@@ -643,63 +643,22 @@ export function CockpitShell({
             size="sm"
             onClick={() => updateUrlParams({ runId: null })}
           >
-            Switch to Current Run
+            Switch to latest analysis
           </Button>
         </div>
       ) : null}
 
       {/* 3-Pane Cockpit */}
       <div className="grid gap-4 lg:grid-cols-[230px_minmax(0,1fr)] xl:grid-cols-[230px_minmax(0,1fr)_330px] print:block">
-        {/* Left Provenance Rail */}
-        <aside className="no-print space-y-4">
-          <Card>
-            <CardContent className="p-2">
-              <nav aria-label="Review cockpit sections" className="space-y-1">
-                {navItems.map((item) => {
-                  const Icon = item.icon;
-                  const active = activeTab === item.key;
-                  return (
-                    <button
-                      key={item.key}
-                      type="button"
-                      onClick={() => handleSelectTab(item.key)}
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        "flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-xs font-medium transition-colors",
-                        active
-                          ? "bg-blue-50 text-blue-800"
-                          : "text-ink-secondary hover:bg-slate-50 hover:text-ink-primary",
-                      )}
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{item.label}</span>
-                      </span>
-                      {item.count !== undefined ? (
-                        <span
-                          className={cn(
-                            "rounded-full px-1.5 py-0.5 font-mono text-[10px]",
-                            active
-                              ? "bg-blue-100 text-blue-900"
-                              : "bg-slate-100 text-ink-secondary",
-                          )}
-                        >
-                          {item.count}
-                        </span>
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </nav>
-            </CardContent>
-          </Card>
-
+        {/* Left rail: analysis run + provenance (FR-11). Below the main content on small screens
+            so the case data comes first. */}
+        <aside aria-label="Analysis details" className="no-print order-last space-y-4 lg:order-none">
           {/* Analysis Run Selector */}
           {runOptions.length > 0 ? (
             <Card>
               <CardHeader className="px-3.5 py-2.5">
                 <CardTitle className="text-xs uppercase tracking-wide text-ink-secondary">
-                  Analysis Run
+                  Analysis
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 px-3.5 py-3 text-xs">
@@ -710,24 +669,26 @@ export function CockpitShell({
                   id="cockpit-run-selector"
                   value={analysisRun?.id ?? selectedRunId ?? ""}
                   onChange={(e) => handleSelectRun(e.target.value)}
-                  className="w-full rounded-md border border-border-subtle bg-surface px-2 py-1.5 font-mono text-xs text-ink-primary"
+                  className="w-full rounded-md border border-border-subtle bg-surface px-2 py-1.5 text-xs text-ink-primary"
                 >
                   {runOptions.map((run) => {
                     const tierLabel =
                       run.id === analysisRun?.id && review.risk_tier
-                        ? ` · T${review.risk_tier}`
+                        ? ` · Tier ${review.risk_tier}`
                         : "";
+                    const latest = run.id === currentRunId ? "Latest · " : "";
                     return (
-                      <option key={run.id} value={run.id}>
-                        {shortUuid(run.id)} · {run.status}
-                        {tierLabel}
+                      <option key={run.id} value={run.id} title={run.id}>
+                        {latest}
+                        {runStatusLabel(run.status)}
+                        {tierLabel} · {shortUuid(run.id)}
                       </option>
                     );
                   })}
                 </select>
                 {runCompletedAt ? (
                   <p className="text-[11px] text-ink-muted">
-                    Completed: {formatUtcTimestamp(runCompletedAt)}
+                    Finished {formatUtcTimestamp(runCompletedAt)}
                   </p>
                 ) : null}
               </CardContent>
@@ -738,7 +699,7 @@ export function CockpitShell({
           <Card>
             <CardHeader className="px-3.5 py-2.5">
               <CardTitle className="text-xs uppercase tracking-wide text-ink-secondary">
-                Provenance Stamp
+                Analysis details
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2.5 px-3.5 py-3 text-xs">
@@ -751,7 +712,7 @@ export function CockpitShell({
               </div>
               {policyKey ? (
                 <div>
-                  <p className="text-[11px] text-ink-muted">Policy Snapshot</p>
+                  <p className="text-[11px] text-ink-muted">Policy used</p>
                   <Link
                     href={
                       policyVersion
@@ -770,8 +731,8 @@ export function CockpitShell({
               ) : null}
               {llmProvider || llmModel ? (
                 <div>
-                  <p className="text-[11px] text-ink-muted">Model Runtime</p>
-                  <p className="font-mono text-ink-primary">
+                  <p className="text-[11px] text-ink-muted">AI model</p>
+                  <p className="break-all font-mono text-ink-primary">
                     {[llmProvider, llmModel].filter(Boolean).join(" / ")}
                   </p>
                 </div>
@@ -807,7 +768,7 @@ export function CockpitShell({
           <div
             role="tablist"
             aria-label="Review cockpit workspace tabs"
-            className="no-print flex flex-wrap gap-1 rounded-lg border border-border-subtle bg-surface p-1.5"
+            className="no-print flex gap-1 overflow-x-auto rounded-lg border border-border-subtle bg-surface p-1.5 md:flex-wrap"
           >
             {navItems.map((item, idx) => {
               const active = activeTab === item.key;
@@ -826,7 +787,7 @@ export function CockpitShell({
                   onKeyDown={(e) => handleTabKeyDown(e, idx)}
                   onClick={() => handleSelectTab(item.key)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                    "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
                     active
                       ? "bg-blue-700 text-white"
                       : "text-ink-secondary hover:bg-slate-100 hover:text-ink-primary",
@@ -874,6 +835,7 @@ export function CockpitShell({
                   analysisRun={analysisRun}
                   policyDetail={policyQuery.data}
                   keyMetrics={keyMetrics}
+                  findings={findings}
                   onSelectFindings={() => handleSelectTab("findings")}
                   extensionSlot={
                     showCrossDocTeaser ? (
@@ -886,7 +848,7 @@ export function CockpitShell({
                           onClick={() => handleSelectTab("cross-doc")}
                           className="font-medium text-blue-700 hover:underline"
                         >
-                          Inspect Cross-Doc &amp; AI →
+                          Open cross-checks &amp; AI →
                         </button>
                       </div>
                     ) : undefined

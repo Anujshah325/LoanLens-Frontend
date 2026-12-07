@@ -312,7 +312,7 @@ export function ApplicationForm({
 
         <Card>
           <CardHeader>
-            <CardTitle>3. Loan Request & Declared Financials (INR Strings)</CardTitle>
+            <CardTitle>3. Loan request & declared financials</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <FormField
@@ -354,15 +354,15 @@ export function ApplicationForm({
 
             <FormField
               id="requested_interest_rate_annual"
-              label="Annual Interest Rate Ratio (Optional)"
-              hint="0 < r < 1 (e.g. 0.165000 = 16.5%)"
+              label="Annual interest rate, % (Optional)"
+              hint="Yearly rate as a percentage, e.g. 16.5"
               error={errors.requested_interest_rate_annual}
             >
               <input
                 id="requested_interest_rate_annual"
                 type="text"
                 inputMode="decimal"
-                placeholder="0.165000"
+                placeholder="16.5"
                 disabled={isPending}
                 className={cn(INPUT_CLASS, "font-mono tabular-nums")}
                 aria-invalid={errors.requested_interest_rate_annual ? "true" : "false"}

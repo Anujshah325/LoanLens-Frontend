@@ -64,6 +64,43 @@ function isValidAnnualRate(v: string): boolean {
   return compareDecimalStrings(trimmed, "0") > 0 && compareDecimalStrings(trimmed, "1") < 0;
 }
 
+const PERCENT_INPUT_RE = /^\d{1,3}(?:\.\d{1,4})?$/;
+
+/**
+ * People type interest as a percentage ("16.5"); the API stores a ratio string ("0.165000").
+ * Both conversions only move the decimal point inside the string (FR-07: no float maths).
+ */
+export function percentToRatioString(percent: string): string | null {
+  const trimmed = percent.trim();
+  if (!PERCENT_INPUT_RE.test(trimmed)) {
+    return null;
+  }
+  const [intPart = "0", fracPart = ""] = trimmed.split(".");
+  // percent with 4 decimals == ratio with 6 decimals: same digits, point moves 2 places left.
+  const digits = (intPart + fracPart.padEnd(4, "0")).replace(/^0+/, "").padStart(7, "0");
+  return `${digits.slice(0, -6)}.${digits.slice(-6)}`;
+}
+
+export function ratioToPercentString(ratio: string | null | undefined): string {
+  const trimmed = (ratio ?? "").trim();
+  if (!trimmed) {
+    return "";
+  }
+  const match = /^(\d+)(?:\.(\d{1,6}))?$/.exec(trimmed);
+  if (!match) {
+    return trimmed;
+  }
+  const digits = (match[1]! + (match[2] ?? "").padEnd(6, "0")).replace(/^0+/, "").padStart(5, "0");
+  const whole = digits.slice(0, -4).replace(/^0+(?=\d)/, "");
+  const frac = digits.slice(-4).replace(/0+$/, "");
+  return frac ? `${whole}.${frac}` : whole;
+}
+
+function isValidPercentRate(v: string): boolean {
+  const ratio = percentToRatioString(v);
+  return ratio !== null && isValidAnnualRate(ratio);
+}
+
 function moneyStringSchema(options: { allowZero: boolean; required: boolean; label: string }) {
   const base = z
     .string({ error: `${options.label} is required.` })
@@ -228,10 +265,11 @@ export const loanApplicationInputSchema = z
       .refine((v) => WHOLE_INT_RE.test(v) && Number(v) > 0, {
         message: "Tenure must be a whole number greater than 0.",
       }),
+    // Entered as a percentage (e.g. "16.5"); converted to the API ratio on submit.
     requested_interest_rate_annual: z
       .string()
-      .refine((v) => v.trim() === "" || isValidAnnualRate(v), {
-        message: 'Annual interest rate must be strictly between 0 and 1 (e.g. "0.165000").',
+      .refine((v) => v.trim() === "" || isValidPercentRate(v), {
+        message: "Enter the yearly rate as a percentage between 0 and 100, e.g. 16.5.",
       }),
     declared_monthly_revenue: z
       .string()
@@ -314,7 +352,7 @@ export function applicationToFormInputs(app: ApplicationView): LoanApplicationFo
     declared_gstin: app.declared_gstin ?? "",
     requested_amount: app.requested_amount,
     requested_tenure_months: String(app.requested_tenure_months),
-    requested_interest_rate_annual: app.requested_interest_rate_annual ?? "",
+    requested_interest_rate_annual: ratioToPercentString(app.requested_interest_rate_annual),
     declared_monthly_revenue: app.declared_monthly_revenue,
     declared_annual_turnover: app.declared_annual_turnover ?? "",
     declared_existing_emi_total: app.declared_existing_emi_total,
@@ -343,7 +381,10 @@ export function toCreateApplicationPayload(
     declared_gstin: upperOrNull(inputs.declared_gstin),
     requested_amount: inputs.requested_amount.trim(),
     requested_tenure_months: Number.parseInt(inputs.requested_tenure_months.trim(), 10),
-    requested_interest_rate_annual: trimOrNull(inputs.requested_interest_rate_annual),
+    requested_interest_rate_annual: inputs.requested_interest_rate_annual.trim()
+      ? (percentToRatioString(inputs.requested_interest_rate_annual) ??
+        inputs.requested_interest_rate_annual.trim())
+      : null,
     declared_monthly_revenue: inputs.declared_monthly_revenue.trim(),
     declared_annual_turnover: trimOrNull(inputs.declared_annual_turnover),
     declared_existing_emi_total: inputs.declared_existing_emi_total.trim(),

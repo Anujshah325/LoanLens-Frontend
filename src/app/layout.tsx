@@ -40,8 +40,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             role="status"
             className="no-print border-b border-amber-200 bg-amber-50 px-4 py-1 text-center text-xs font-medium text-amber-900"
           >
-            Synthetic Evaluation Mode — Use synthetic M16 documents only. Do not upload real
-            borrower PII.
+            Synthetic Evaluation Mode — use test documents only. Do not upload real borrower
+            data.
           </div>
         ) : null}
         <QueryProvider>{children}</QueryProvider>

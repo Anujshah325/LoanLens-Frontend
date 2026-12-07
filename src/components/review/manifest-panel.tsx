@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TextMethodBadge } from "@/components/ui/status-pills";
 import { formatRatioPercent, shortChecksum } from "@/lib/format";
+import { extractionStatusLabel, severityLabel } from "@/lib/labels";
 import { formatDocTypeLabel } from "@/lib/policy-utils";
 import { getManifestEntries } from "@/lib/review-utils";
 import {
@@ -69,20 +70,20 @@ function getVerificationStatus(entry: ManifestEntry): {
     if (mismatch === "EXTRA_DOCUMENT" || mismatchType === "EXTRA_DOCUMENT") {
       return {
         kind: "extra",
-        label: "Extra Document Detected",
-        detail: declaredType ? `Declared: ${declaredType}` : undefined,
+        label: "Extra document found",
+        detail: declaredType ? `Labelled as: ${formatDocTypeLabel(declaredType)}` : undefined,
       };
     }
     return {
       kind: "whole_file",
-      label: "WHOLE_FILE Mismatch",
-      detail: declaredType ? `Declared: ${declaredType}` : undefined,
+      label: "Doesn't match its label",
+      detail: declaredType ? `Labelled as: ${formatDocTypeLabel(declaredType)}` : undefined,
     };
   }
   if (mismatch === "EXTRA_DOCUMENT" || mismatchType === "EXTRA_DOCUMENT") {
     return {
       kind: "extra",
-      label: "Extra Document Detected",
+      label: "Extra document found",
     };
   }
   if (verified === true || mismatch === null) {
@@ -141,7 +142,7 @@ export function ManifestPanel({
             <FileWarning className="mt-0.5 h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
             <div className="space-y-1.5">
               <p className="text-sm font-semibold">
-                Missing Mandatory Policy Documents ({missingRequired.length})
+                Required documents missing ({missingRequired.length})
               </p>
               <div className="flex flex-wrap gap-2">
                 {missingRequired.map((item, idx) => {
@@ -169,11 +170,9 @@ export function ManifestPanel({
                       key={`${docType}-${idx}`}
                       className="inline-flex items-center gap-1.5 rounded border border-red-300 bg-white px-2.5 py-1 text-xs font-medium text-red-900"
                     >
-                      <span>
-                        Missing Mandatory: {formatDocTypeLabel(docType)} ({docType})
-                      </span>
-                      <span className="rounded bg-red-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold">
-                        {sev ?? "REQUIRED"}
+                      <span title={docType}>Missing: {formatDocTypeLabel(docType)}</span>
+                      <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold">
+                        {sev ? `${severityLabel(sev)} priority` : "Required"}
                       </span>
                     </span>
                   );
@@ -193,7 +192,7 @@ export function ManifestPanel({
           >
             <span className="inline-flex items-center gap-2">
               <CopyX className="h-4 w-4 text-amber-700" aria-hidden="true" />
-              <span>Duplicate Files Detected &amp; Excluded ({duplicateFiles.length})</span>
+              <span>Duplicate files left out of the totals ({duplicateFiles.length})</span>
             </span>
             {duplicatesOpen ? (
               <ChevronDown className="h-4 w-4" aria-hidden="true" />
@@ -209,7 +208,7 @@ export function ManifestPanel({
                   rec.original_filename ?? rec.source_filename ?? rec.filename ?? rec.file_id ?? "Duplicate",
                 );
                 const hash = rec.sha256 ? shortChecksum(String(rec.sha256)) : null;
-                const reason = rec.reason ? String(rec.reason) : "Excluded from financial totals";
+                const reason = rec.reason ? String(rec.reason) : "Left out of the totals";
                 return (
                   <li key={`${name}-${idx}`} className="flex flex-wrap items-center gap-2 font-mono">
                     <span className="font-sans font-medium">{name}</span>
@@ -232,7 +231,7 @@ export function ManifestPanel({
           >
             <span className="inline-flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden="true" />
-              <span>Unclassified (UNKNOWN) Pages ({unclassifiedPages.length})</span>
+              <span>Pages we could not identify ({unclassifiedPages.length})</span>
             </span>
             {unclassifiedOpen ? (
               <ChevronDown className="h-4 w-4" aria-hidden="true" />
@@ -261,7 +260,7 @@ export function ManifestPanel({
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/40 px-4 py-2.5 text-xs text-amber-950">
           <div className="flex flex-wrap items-center gap-1.5">
             <Eye className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
-            <span className="font-medium">Image-Only Pages (OCR / Vision):</span>
+            <span className="font-medium">Scanned pages read by AI:</span>
             {imageOnlyPages.map((pageNo) => (
               <button
                 key={`img-${pageNo}`}
@@ -279,9 +278,9 @@ export function ManifestPanel({
       <Card>
         <CardHeader className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <CardTitle>Document Manifest ({entries.length})</CardTitle>
+            <CardTitle>Documents found ({entries.length})</CardTitle>
             <p className="text-xs text-ink-secondary">
-              Detected document segments, extraction quality, and declared type verification.
+              What each part of the upload was recognised as, and how well it could be read.
             </p>
           </div>
           {onToggleVisionOnly ? (
@@ -291,7 +290,7 @@ export function ManifestPanel({
               onClick={() => onToggleVisionOnly(!visionOnly)}
             >
               <Filter className="h-3.5 w-3.5" aria-hidden="true" />
-              {visionOnly ? "Showing Vision Pages Only" : "Filter Vision / Mixed"}
+              {visionOnly ? "Showing AI-read pages only" : "Show AI-read pages only"}
             </Button>
           ) : null}
         </CardHeader>
@@ -308,12 +307,12 @@ export function ManifestPanel({
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
                   <tr className="border-b border-border-subtle bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wide text-ink-secondary">
-                    <th className="px-4 py-2.5">Document Type</th>
-                    <th className="px-4 py-2.5">Source File</th>
+                    <th className="px-4 py-2.5">Document</th>
+                    <th className="px-4 py-2.5">File</th>
                     <th className="px-4 py-2.5">Pages</th>
-                    <th className="px-4 py-2.5">Text Method</th>
-                    <th className="px-4 py-2.5">Extraction</th>
-                    <th className="px-4 py-2.5">Type Verification</th>
+                    <th className="px-4 py-2.5">How it was read</th>
+                    <th className="px-4 py-2.5">Data captured</th>
+                    <th className="px-4 py-2.5">Matches label?</th>
                     <th className="px-4 py-2.5 text-right">Confidence</th>
                   </tr>
                 </thead>
@@ -334,18 +333,15 @@ export function ManifestPanel({
                         className="hover:bg-slate-50/60"
                       >
                         <td className="px-4 py-3 font-medium text-ink-primary">
-                          <div>{formatDocTypeLabel(entry.doc_type)}</div>
-                          <div className="font-mono text-[10px] text-ink-muted">
-                            {entry.doc_type}
-                          </div>
+                          <div title={entry.doc_type}>{formatDocTypeLabel(entry.doc_type)}</div>
                         </td>
                         <td className="px-4 py-3 text-ink-secondary">
                           <div className="max-w-[180px] truncate font-medium text-ink-primary">
-                            {entry.source_filename ?? entry.file_id ?? "submission-file"}
+                            {entry.source_filename ?? entry.file_id ?? "Uploaded file"}
                           </div>
                           {entry.extraction_status === ExtractionStatus.SKIPPED ? (
                             <p className="mt-0.5 text-[11px] font-medium text-amber-800">
-                              Skipped (Duplicate Statement — excluded from totals)
+                              Duplicate statement — left out of the totals
                             </p>
                           ) : null}
                         </td>
@@ -371,11 +367,12 @@ export function ManifestPanel({
                           {entry.extraction_status ? (
                             <span
                               className={cn(
-                                "inline-flex rounded border px-2 py-0.5 font-mono text-[11px] font-medium",
+                                "inline-flex rounded border px-2 py-0.5 text-[11px] font-medium",
                                 EXTRACTION_CLASSES[entry.extraction_status],
                               )}
+                              title={entry.extraction_status}
                             >
-                              {entry.extraction_status}
+                              {extractionStatusLabel(entry.extraction_status)}
                             </span>
                           ) : (
                             <span className="font-mono text-ink-muted">—</span>
@@ -389,7 +386,7 @@ export function ManifestPanel({
                             </span>
                           ) : verify.kind === "whole_file" ? (
                             <div>
-                              <span className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-red-800">
+                              <span className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-800">
                                 {verify.label}
                               </span>
                               {verify.detail ? (
@@ -399,7 +396,7 @@ export function ManifestPanel({
                               ) : null}
                             </div>
                           ) : (
-                            <span className="inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-800">
+                            <span className="inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
                               {verify.label}
                             </span>
                           )}

@@ -17,6 +17,7 @@ import { StaleRunDialog } from "@/components/review/stale-run-dialog";
 import { Button } from "@/components/ui/button";
 import { ApiError, formatApiErrorMessage } from "@/lib/errors";
 import { formatINR, formatUtcTimestamp, shortUuid } from "@/lib/format";
+import { applicationStatusLabel } from "@/lib/labels";
 import {
   queryKeys,
   useApplication,
@@ -190,17 +191,17 @@ export function DecisionDock({
       {/* Compact Application Request Summary */}
       <div className="rounded-md border border-border-subtle bg-slate-50/70 p-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-semibold text-ink-primary">Decision Console</span>
+          <span className="font-semibold text-ink-primary">Decision</span>
           <span className="font-mono text-[11px] text-ink-muted">
             Run {shortUuid(review.analysis_run.id)}
           </span>
         </div>
         <p className="mt-1 text-ink-secondary">
-          Requested:{" "}
+          Requested{" "}
           <span className="font-mono font-semibold text-ink-primary">
             {formatINR(effectiveApp.requested_amount, { decimals: 0 })}
           </span>{" "}
-          · {effectiveApp.requested_tenure_months}m
+          for {effectiveApp.requested_tenure_months} months
         </p>
       </div>
 
@@ -241,9 +242,9 @@ export function DecisionDock({
         >
           <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
           <div>
-            <p className="font-semibold">Finalizing Decision...</p>
+            <p className="font-semibold">Recording your decision…</p>
             <p className="text-[11px] text-sky-800">
-              Recording immutable audit event &amp; generating final Credit Memo.
+              Saving it to the audit trail and preparing the final credit memo.
             </p>
           </div>
         </div>
@@ -267,11 +268,12 @@ export function DecisionDock({
                 <XCircle className="h-4 w-4 text-red-700" aria-hidden="true" />
               )}
               <span>
-                Final Decision:{" "}
-                {effectiveApp.decision?.decision ??
+                {(effectiveApp.decision?.decision ??
                   (effectiveApp.status === ApplicationStatus.REFERRED_FOR_SANCTION
                     ? DecisionType.APPROVED
-                    : DecisionType.REJECTED)}
+                    : DecisionType.REJECTED)) === DecisionType.APPROVED
+                  ? "Approved"
+                  : "Rejected"}
               </span>
             </span>
             <Lock className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
@@ -279,20 +281,29 @@ export function DecisionDock({
 
           <div className="space-y-1 text-[11px]">
             <p>
-              Resulting Status:{" "}
-              <span className="font-mono font-semibold">{effectiveApp.status}</span>
+              Application status:{" "}
+              <span className="font-semibold">{applicationStatusLabel(effectiveApp.status)}</span>
             </p>
             {effectiveApp.decision ? (
               <>
                 <p>
-                  Decided By:{" "}
-                  <span className="font-mono">{effectiveApp.decision.reviewer_id}</span>
+                  Decided by:{" "}
+                  {reviewer && reviewer.id === effectiveApp.decision.reviewer_id ? (
+                    <span className="font-semibold">You ({reviewer.display_name})</span>
+                  ) : (
+                    <span title={effectiveApp.decision.reviewer_id}>
+                      Underwriter{" "}
+                      <span className="font-mono">
+                        {shortUuid(effectiveApp.decision.reviewer_id)}
+                      </span>
+                    </span>
+                  )}
                 </p>
-                <p>Decided At: {formatUtcTimestamp(effectiveApp.decision.decided_at)}</p>
+                <p>Decided on {formatUtcTimestamp(effectiveApp.decision.decided_at)}</p>
                 {effectiveApp.decision.comments ? (
                   <div className="mt-2 rounded border border-border-subtle bg-surface/80 p-2 text-ink-primary">
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
-                      Recorded Rationale
+                      Reason given
                     </p>
                     <p className="mt-0.5 whitespace-pre-wrap">{effectiveApp.decision.comments}</p>
                   </div>
@@ -303,16 +314,16 @@ export function DecisionDock({
         </div>
       ) : isSupersededRun ? (
         <div className="space-y-2.5 rounded-md border border-amber-300 bg-amber-50/70 p-3.5 text-amber-950">
-          <p className="font-semibold">Historic Analysis Run Selected</p>
-          <p className="text-amber-900">Switch to Current Analysis Run to decide.</p>
+          <p className="font-semibold">You are viewing an older analysis</p>
+          <p className="text-amber-900">Switch to the latest analysis to record a decision.</p>
           <Button variant="outline" size="sm" onClick={onSwitchToCurrentRun}>
-            Switch to Current Run
+            Switch to latest analysis
           </Button>
         </div>
       ) : effectiveApp.status !== ApplicationStatus.IN_REVIEW ? (
         <div className="rounded-md border border-border-subtle bg-slate-50 p-3.5 text-ink-secondary">
-          Decisions can only be recorded when the application is <span className="font-mono">IN_REVIEW</span>{" "}
-          (current status: <span className="font-mono font-semibold">{effectiveApp.status}</span>).
+          A decision can be recorded once the application is in review. Current status:{" "}
+          <span className="font-semibold">{applicationStatusLabel(effectiveApp.status)}</span>.
         </div>
       ) : sessionQuery.isLoading ? (
         <div className="h-28 animate-pulse rounded-md bg-slate-100" />
@@ -323,7 +334,7 @@ export function DecisionDock({
         >
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
           <p>
-            Admin view — Decisions can only be submitted by an Underwriter (API_SPEC §1).
+            You are viewing as an administrator. Only underwriters can record decisions.
           </p>
         </div>
       ) : !isUnderwriter ? (
@@ -331,7 +342,7 @@ export function DecisionDock({
           role="note"
           className="rounded-md border border-amber-200 bg-amber-50/60 p-3.5 text-amber-950"
         >
-          Decisions require the <span className="font-mono font-semibold">UNDERWRITER</span> role.
+          Only underwriters can record decisions.
         </div>
       ) : isCreator ? (
         <div
@@ -340,8 +351,8 @@ export function DecisionDock({
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
           <p>
-            Segregation of Duties: The creator of this application cannot record its credit decision
-            (D-024).
+            You created this application, so a different underwriter must decide it (separation of
+            duties).
           </p>
         </div>
       ) : (
@@ -365,7 +376,7 @@ export function DecisionDock({
         >
           <fieldset className="space-y-2" disabled={decidingPolling || submitMutation.isPending}>
             <legend className="text-[11px] font-semibold uppercase tracking-wide text-ink-secondary">
-              Select Credit Decision
+              Your decision
             </legend>
 
             <div className="grid grid-cols-2 gap-2">
@@ -392,7 +403,7 @@ export function DecisionDock({
                   <span className="font-semibold text-ink-primary">Approve</span>
                 </div>
                 <span className="pl-5 text-[11px] text-ink-secondary">
-                  Refer for Sanction
+                  Refer for sanction
                 </span>
               </label>
 
@@ -419,7 +430,7 @@ export function DecisionDock({
                   <span className="font-semibold text-ink-primary">Reject</span>
                 </div>
                 <span className="pl-5 text-[11px] text-ink-secondary">
-                  Reject Application
+                  Decline the application
                 </span>
               </label>
             </div>
@@ -431,11 +442,13 @@ export function DecisionDock({
                 htmlFor="decision-comments"
                 className="font-medium text-ink-primary"
               >
-                Underwriter Comments
+                Comments
               </label>
               {commentsRequired ? (
                 <span className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
-                  Comments Required (Tier ≥ {commentsFloor ?? review.risk_tier ?? 3} policy)
+                  {commentsFloor
+                    ? `Required at Tier ${commentsFloor} and above`
+                    : "Required for this risk tier"}
                 </span>
               ) : (
                 <span className="text-[11px] text-ink-muted">Optional at this tier</span>
@@ -455,7 +468,7 @@ export function DecisionDock({
                   setErrorMessage(null);
                 }
               }}
-              placeholder="Document key revenue, EMI, policy exception, or document observations..."
+              placeholder="Explain your decision: revenue, EMIs, policy exceptions, document observations…"
               className="w-full rounded-md border border-border-strong bg-surface p-2.5 text-xs text-ink-primary placeholder:text-ink-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-blue-700/20"
             />
             <div className="flex justify-end font-mono text-[10px] text-ink-muted">
@@ -486,6 +499,15 @@ export function DecisionDock({
           >
             Record Final Decision
           </Button>
+          {selectedDecision === null ? (
+            <p className="text-center text-[11px] text-ink-muted">
+              Choose Approve or Reject to continue.
+            </p>
+          ) : commentsRequired && trimmedComments.length === 0 ? (
+            <p className="text-center text-[11px] text-ink-muted">
+              Add a comment to continue. It is required for this risk tier.
+            </p>
+          ) : null}
         </form>
       )}
 

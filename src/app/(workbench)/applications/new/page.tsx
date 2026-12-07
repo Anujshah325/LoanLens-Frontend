@@ -23,7 +23,7 @@ export default function NewApplicationPage() {
             New Loan Application
           </h1>
           <p className="text-sm text-ink-secondary">
-            Record borrower-declared figures in DRAFT status against an active credit policy profile.
+            Enter what the borrower has declared. It is saved as a draft until you upload documents and submit.
           </p>
         </div>
 

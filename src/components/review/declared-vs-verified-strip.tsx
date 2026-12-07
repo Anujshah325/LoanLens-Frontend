@@ -53,18 +53,20 @@ export function DeclaredVsVerifiedStrip({
   const visionPages = countVisionPages(manifest);
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
       {/* 1. Monthly Revenue */}
       <Card>
         <CardContent className="p-4">
           <p className="text-[11px] font-semibold tracking-wider text-ink-secondary uppercase">
-            Verified Monthly Revenue
+            Verified monthly revenue
           </p>
-          <p className="mt-1 font-mono text-lg font-bold tabular-nums text-ink-primary">
+          <p className="mt-1 font-mono text-lg font-bold break-words tabular-nums text-ink-primary">
             {formatINR(verifiedRev)}
           </p>
-          <div className="mt-2 flex items-center justify-between gap-2 text-xs">
-            <span className="font-mono text-ink-muted">Decl: {formatINR(declaredRev)}</span>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-ink-muted">
+              Declared <span className="font-mono">{formatINR(declaredRev)}</span>
+            </span>
             {revDelta?.diffPct ? (
               <span
                 className={cn(
@@ -90,20 +92,22 @@ export function DeclaredVsVerifiedStrip({
       <Card>
         <CardContent className="p-4">
           <p className="text-[11px] font-semibold tracking-wider text-ink-secondary uppercase">
-            Detected Monthly EMIs
+            Existing monthly EMIs (found)
           </p>
-          <p className="mt-1 font-mono text-lg font-bold tabular-nums text-ink-primary">
+          <p className="mt-1 font-mono text-lg font-bold break-words tabular-nums text-ink-primary">
             {formatINR(detectedEmi)}
           </p>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-mono text-ink-muted">Decl: {formatINR(declaredEmi)}</span>
+            <span className="text-ink-muted">
+              Declared <span className="font-mono">{formatINR(declaredEmi)}</span>
+            </span>
             {emiDelta?.direction === "above" ? (
               <span className="rounded bg-red-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-red-700">
                 +{formatINR(emiDelta.diffInr)}
               </span>
             ) : proposedEmi ? (
               <span className="font-mono text-[11px] text-ink-muted">
-                Prop: {formatINR(proposedEmi)}
+                New EMI {formatINR(proposedEmi)}
               </span>
             ) : null}
           </div>
@@ -114,11 +118,11 @@ export function DeclaredVsVerifiedStrip({
       <Card>
         <CardContent className="p-4">
           <p className="text-[11px] font-semibold tracking-wider text-ink-secondary uppercase">
-            Proposed FOIR
+            FOIR with proposed loan
           </p>
           <p
             className={cn(
-              "mt-1 font-mono text-lg font-bold tabular-nums",
+              "mt-1 font-mono text-lg font-bold break-words tabular-nums",
               foirRatio === null
                 ? "text-red-700"
                 : foirExceeds
@@ -128,24 +132,24 @@ export function DeclaredVsVerifiedStrip({
           >
             {foirRatio === null ? "Not Computable" : formatRatioPercent(foirRatio, 1)}
           </p>
-          <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-mono text-ink-muted">
-              {foirMaxStr ? `Limit: ${formatRatioPercent(foirMaxStr, 1)}` : "Policy ratio"}
+              {foirMaxStr ? `Limit ${formatRatioPercent(foirMaxStr, 1)}` : "Share of income going to EMIs"}
             </span>
             {foirRatio === null ? (
               <span className="inline-flex items-center gap-1 rounded bg-red-50 px-1.5 py-0.5 text-[11px] font-medium text-red-800">
                 <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                Zero Income
+                No verified income
               </span>
             ) : foirExceeds ? (
               <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-900">
                 <Scale className="h-3 w-3" aria-hidden="true" />
-                Exceeds Limit
+                Above limit
               </span>
             ) : foirMaxStr ? (
               <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800">
                 <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                Within Limit
+                Within limit
               </span>
             ) : null}
           </div>
@@ -156,19 +160,19 @@ export function DeclaredVsVerifiedStrip({
       <Card>
         <CardContent className="p-4">
           <p className="text-[11px] font-semibold tracking-wider text-ink-secondary uppercase">
-            Banking Hygiene
+            Banking conduct
           </p>
-          <div className="mt-1 flex items-baseline gap-3">
-            <p className="font-mono text-lg font-bold tabular-nums text-ink-primary">
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <p className="font-mono text-lg font-bold break-words tabular-nums text-ink-primary">
               {bounceCount ?? "—"} <span className="text-xs font-normal text-ink-muted">bounces</span>
             </p>
             <p className="font-mono text-xs tabular-nums text-ink-secondary">
-              {negDays ?? "—"} neg days
+              {negDays ?? "—"} days below zero
             </p>
           </div>
-          <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-mono text-ink-muted">
-              Cash: {formatRatioPercent(cashRatio, 1)}
+              Cash deposits {formatRatioPercent(cashRatio, 1)}
             </span>
             {visionPages > 0 ? (
               <button
@@ -177,10 +181,10 @@ export function DeclaredVsVerifiedStrip({
                 className="inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-amber-900 hover:bg-amber-100"
               >
                 <Eye className="h-3 w-3" aria-hidden="true" />
-                {visionPages} Vision p.
+                {visionPages} AI-read {visionPages === 1 ? "page" : "pages"}
               </button>
             ) : (
-              <span className="font-mono text-[11px] text-ink-muted">PDF Text</span>
+              <span className="text-[11px] text-ink-muted">All pages had text</span>
             )}
           </div>
         </CardContent>

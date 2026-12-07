@@ -1,6 +1,7 @@
 "use client";
 
-import { Eye, EyeOff, KeyRound, Lock, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, KeyRound, Lock, ShieldCheck } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 
@@ -61,6 +62,15 @@ function LoginForm() {
 
   return (
     <main className="mx-auto flex min-h-[calc(100vh-2rem)] max-w-md flex-col justify-center px-4 py-12">
+      <div className="mb-4 text-center">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1 text-xs font-medium text-ink-secondary hover:text-accent"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Back to LoanLens Home</span>
+        </Link>
+      </div>
       <div className="mb-6 text-center">
         <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 text-blue-700">
           <ShieldCheck className="h-5 w-5" aria-hidden="true" />

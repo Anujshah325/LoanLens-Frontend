@@ -119,9 +119,9 @@ export function EvidenceDrawer({
       {/* Header & Stepping Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <span className="font-mono text-sm font-semibold text-ink-primary">
+          <h3 className="font-mono text-sm font-semibold text-ink-primary">
             Page {pageNumber}
-          </span>
+          </h3>
           {totalPages ? (
             <span className="font-mono text-xs text-ink-muted">/ {totalPages}</span>
           ) : null}

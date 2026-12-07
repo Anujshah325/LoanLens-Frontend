@@ -359,7 +359,7 @@ describe("Human Decision Dock & Credit Memo Viewer (FE-10)", () => {
     const user = userEvent.setup();
     renderWithQuery(<CockpitShell applicationId="app-f09" />);
 
-    expect(await screen.findByText("Select Credit Decision")).toBeInTheDocument();
+    expect(await screen.findByText("Your decision")).toBeInTheDocument();
 
     // Neither Approve nor Reject is checked by default (FR-09)
     const approveRadio = screen.getByRole("radio", { name: /Approve/i });
@@ -372,14 +372,14 @@ describe("Human Decision Dock & Credit Memo Viewer (FE-10)", () => {
     const submitBtn = screen.getByRole("button", { name: "Record Final Decision" });
     expect(submitBtn).toBeDisabled();
 
-    const commentsInput = screen.getByLabelText("Underwriter Comments");
+    const commentsInput = screen.getByLabelText("Comments");
     await user.type(commentsInput, "Verified cashflows against bank statement.");
 
     // Toggle to Page Viewer and back — draft comments & radio remain intact
     await user.click(screen.getByRole("button", { name: /Page Viewer/i }));
     expect(screen.getByText(/Click any/i)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /^Decision$/i }));
-    expect(screen.getByLabelText("Underwriter Comments")).toHaveValue(
+    expect(screen.getByLabelText("Comments")).toHaveValue(
       "Verified cashflows against bank statement.",
     );
     expect(screen.getByRole("radio", { name: /Approve/i })).toBeChecked();
@@ -397,9 +397,9 @@ describe("Human Decision Dock & Credit Memo Viewer (FE-10)", () => {
 
     // Polling settles 202 -> REFERRED_FOR_SANCTION and shows Final Decision Summary Card
     expect(
-      await screen.findByText(/Final Decision: APPROVED/i, {}, { timeout: 5000 }),
+      await screen.findByText(/^Approved$/, {}, { timeout: 5000 }),
     ).toBeInTheDocument();
-    expect(screen.getByText("REFERRED_FOR_SANCTION")).toBeInTheDocument();
+    expect(screen.getByText("Referred for sanction")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Record Final Decision" })).not.toBeInTheDocument();
   });
 
@@ -408,7 +408,7 @@ describe("Human Decision Dock & Credit Memo Viewer (FE-10)", () => {
     const { unmount } = renderWithQuery(<CockpitShell applicationId="app-f09" />);
     expect(
       await screen.findByText(
-        "Admin view — Decisions can only be submitted by an Underwriter (API_SPEC §1).",
+        "You are viewing as an administrator. Only underwriters can record decisions.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Record Final Decision" })).not.toBeInTheDocument();
@@ -423,7 +423,7 @@ describe("Human Decision Dock & Credit Memo Viewer (FE-10)", () => {
     renderWithQuery(<CockpitShell applicationId="app-f09" />);
     expect(
       await screen.findByText(
-        "Segregation of Duties: The creator of this application cannot record its credit decision (D-024).",
+        /You created this application, so a different underwriter must decide it/,
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Record Final Decision" })).not.toBeInTheDocument();
@@ -443,7 +443,7 @@ describe("Human Decision Dock & Credit Memo Viewer (FE-10)", () => {
       await screen.findByText("Comments are mandatory at Risk Tier 3+."),
     ).toBeInTheDocument();
     await waitFor(() => {
-      expect(document.activeElement).toBe(screen.getByLabelText("Underwriter Comments"));
+      expect(document.activeElement).toBe(screen.getByLabelText("Comments"));
     });
 
     // Now trigger 409 ERR_STALE_ANALYSIS

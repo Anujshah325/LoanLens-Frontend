@@ -252,7 +252,7 @@ describe("SubmissionStudio & PipelineStepper (FE-06)", () => {
     renderWithQuery(<SubmissionStudio applicationId={appState.id} />);
 
     await user.click(await screen.findByRole("button", { name: /Open Submission v1/i }));
-    expect(await screen.findByText("Open Draft: Submission v1")).toBeInTheDocument();
+    expect(await screen.findByText("Version 1")).toBeInTheDocument();
 
     // Mode A: Combined unlabelled PDF
     const combinedInput = document.getElementById("combined-pack-input") as HTMLInputElement;
@@ -332,14 +332,14 @@ describe("SubmissionStudio & PipelineStepper (FE-06)", () => {
     renderWithQuery(<SubmissionStudio applicationId={appState.id} />);
 
     expect(
-      await screen.findByText(/Completing a new submission version will supersede/i),
+      await screen.findByText(/Submitting a new version replaces the current one/i),
     ).toBeInTheDocument();
 
     await user.click(
       screen.getByRole("button", { name: /Carry Forward & Open New Version/i }),
     );
     expect(await screen.findByText("prior_bank.pdf")).toBeInTheDocument();
-    expect(screen.getByText("Carried Forward")).toBeInTheDocument();
+    expect(screen.getByText("From earlier version")).toBeInTheDocument();
     expect(lastCarryForwardBody).toEqual({ carry_forward_from_submission_id: "sub-v1" });
   });
 

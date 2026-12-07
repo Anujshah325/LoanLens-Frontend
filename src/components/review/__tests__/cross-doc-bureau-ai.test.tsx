@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -446,7 +446,7 @@ describe("Phase 2-3 Cross-Doc, Bureau/DSCR, AI Quotes & Keyboard Accessibility (
     const { container } = renderCockpit();
 
     expect(await screen.findByText("Kaveri Precision Castings")).toBeInTheDocument();
-    const cta = await screen.findByRole("button", { name: /Inspect Cross-Doc & AI/i });
+    const cta = await screen.findByRole("button", { name: /Open cross-checks & AI/i });
     await user.click(cta);
 
     const crossDocCard = (
@@ -482,10 +482,10 @@ describe("Phase 2-3 Cross-Doc, Bureau/DSCR, AI Quotes & Keyboard Accessibility (
     const aiPanel = screen
       .getByText("AI Qualitative Review & Verbatim Quotes")
       .closest("div.rounded-lg") as HTMLElement;
-    const page14Button = within(aiPanel).getByRole("button", { name: /\[p\.14\]/i });
+    const page14Button = within(aiPanel).getByRole("button", { name: /^Page 14\b/i });
     await user.click(page14Button);
 
-    expect(await screen.findByText(/Page 14/i)).toBeInTheDocument();
+    await waitFor(() => expect(mockSearch).toContain("page=14"));
     expect(await screen.findByText(/LLM Vision Transcription/i)).toBeInTheDocument();
     expect(container.querySelector("script")).toBeNull();
   });
@@ -497,7 +497,7 @@ describe("Phase 2-3 Cross-Doc, Bureau/DSCR, AI Quotes & Keyboard Accessibility (
 
     const overviewTab = await screen.findByRole("tab", { name: /Overview/i });
     expect(
-      screen.queryByRole("button", { name: /Inspect Cross-Doc & AI/i }),
+      screen.queryByRole("button", { name: /Open cross-checks & AI/i }),
     ).not.toBeInTheDocument();
 
     overviewTab.focus();
@@ -505,7 +505,7 @@ describe("Phase 2-3 Cross-Doc, Bureau/DSCR, AI Quotes & Keyboard Accessibility (
     expect(screen.getByRole("tab", { name: /Findings/i })).toHaveAttribute("aria-selected", "true");
 
     await user.keyboard("{ArrowRight}{ArrowRight}");
-    expect(screen.getByRole("tab", { name: /Cross-Doc & AI/i })).toHaveAttribute(
+    expect(screen.getByRole("tab", { name: /Cross-checks & AI/i })).toHaveAttribute(
       "aria-selected",
       "true",
     );
@@ -530,6 +530,6 @@ describe("Phase 2-3 Cross-Doc, Bureau/DSCR, AI Quotes & Keyboard Accessibility (
     await user.keyboard("j");
     await user.keyboard("{Enter}");
 
-    expect(await screen.findByText(/Page 22/i)).toBeInTheDocument();
+    await waitFor(() => expect(mockSearch).toContain("page=22"));
   });
 });
