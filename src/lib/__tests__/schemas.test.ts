@@ -6,6 +6,7 @@ import {
   checkPolicyBounds,
   loanApplicationFormSchema,
   loanApplicationInputSchema,
+  MAX_TENURE_MONTHS,
   percentToRatioString,
   ratioToPercentString,
   toCreateApplicationPayload,
@@ -64,6 +65,13 @@ describe("interest rate percent <-> ratio strings", () => {
 });
 
 describe("loanApplicationFormSchema", () => {
+  it("caps tenure at the API's sanity bound (600 months)", () => {
+    const at = validPayload({ requested_tenure_months: MAX_TENURE_MONTHS });
+    const over = validPayload({ requested_tenure_months: MAX_TENURE_MONTHS + 1 });
+    expect(loanApplicationFormSchema.safeParse(at).success).toBe(true);
+    expect(loanApplicationFormSchema.safeParse(over).success).toBe(false);
+  });
+
   it("normalizes uppercase PAN/GSTIN and converts empty optional strings to null", () => {
     const parsed = loanApplicationFormSchema.parse(validPayload());
     expect(parsed.declared_pan).toBe("ABCDE1234F");

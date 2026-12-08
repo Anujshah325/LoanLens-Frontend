@@ -2,6 +2,9 @@ import { z } from "zod";
 
 import type { ApplicationView, PolicyListItem } from "@/lib/types";
 
+/** Mirrors the API's sanity bound (backend MAX_TENURE_MONTHS, 50 years). */
+export const MAX_TENURE_MONTHS = 600;
+
 export const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 export const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 export const DECIMAL_STRING_RE = /^\d+(?:\.\d+)?$/;
@@ -187,7 +190,8 @@ export const loanApplicationFormSchema = z
     requested_tenure_months: z
       .number({ error: "Tenure must be a whole number of months." })
       .int("Tenure must be a whole number.")
-      .positive("Tenure must be greater than 0."),
+      .positive("Tenure must be greater than 0.")
+      .max(MAX_TENURE_MONTHS, `Tenure can be at most ${MAX_TENURE_MONTHS} months.`),
     requested_interest_rate_annual: optionalRateSchema,
     declared_monthly_revenue: moneyStringSchema({
       allowZero: true,
@@ -262,8 +266,8 @@ export const loanApplicationInputSchema = z
       .string()
       .trim()
       .min(1, "Tenure is required.")
-      .refine((v) => WHOLE_INT_RE.test(v) && Number(v) > 0, {
-        message: "Tenure must be a whole number greater than 0.",
+      .refine((v) => WHOLE_INT_RE.test(v) && Number(v) > 0 && Number(v) <= MAX_TENURE_MONTHS, {
+        message: `Tenure must be a whole number of months from 1 to ${MAX_TENURE_MONTHS}.`,
       }),
     // Entered as a percentage (e.g. "16.5"); converted to the API ratio on submit.
     requested_interest_rate_annual: z
